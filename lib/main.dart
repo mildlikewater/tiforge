@@ -20,7 +20,7 @@ class TiForgeApp extends StatelessWidget {
         title: 'TiForge',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorSchemeSeed: const Color(0xFF1565C0),
+          colorSchemeSeed: Colors.blue[800],
           useMaterial3: true,
           brightness: Brightness.light,
         ),
@@ -53,10 +53,9 @@ class _AppShellState extends State<AppShell> {
         transitionBuilder: (child, animation) {
           final begin = Offset(goingRight ? 0.2 : -0.2, 0);
           final slideAnim = Tween<Offset>(begin: begin, end: Offset.zero)
-              .animate(CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          ));
+              .animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              );
           return SlideTransition(
             position: slideAnim,
             child: FadeTransition(opacity: animation, child: child),
