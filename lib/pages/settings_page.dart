@@ -170,18 +170,14 @@ class _SettingsPageState extends State<SettingsPage> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => showAboutDialog(
                 context: context,
-                applicationIcon: const FlutterLogo(size: 50), // 顺便加个应用图标，会更好看
+                applicationIcon: const FlutterLogo(size: 50),
                 applicationName: 'TiForge',
                 applicationVersion: '1.0.0',
                 applicationLegalese: '© 2026 TiForge',
                 children: [
-                  const SizedBox(height: 12), // 稍微留点空隙
-                  const Text(
-                    '钛合金锻造镦拔计算器\n感谢使用',
-                    style: TextStyle(height: 1.5),
-                  ),
-                  const Divider(height: 24), // 加一条分割线
-                  // 使用 Row 来展示作者信息
+                  const SizedBox(height: 12),
+                  const Text('钛合金锻造镦拔计算器\n感谢使用', style: TextStyle(height: 1.5)),
+                  const Divider(height: 24),
                   const Row(
                     children: [
                       Icon(Icons.person, size: 18, color: Colors.grey),
@@ -194,8 +190,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-
-                  // 如果有官方邮箱或者网站，也可以这样加
                   const Row(
                     children: [
                       Icon(Icons.email, size: 18, color: Colors.grey),
@@ -248,7 +242,7 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Row(
         children: [
           Expanded(
-            child: _numberInput(
+            child: _NumberInputWidget(
               label: lowLabel,
               value: lowValue,
               unit: unit,
@@ -259,7 +253,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: _numberInput(
+            child: _NumberInputWidget(
               label: highLabel,
               value: highValue,
               unit: unit,
@@ -272,28 +266,86 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+}
 
-  Widget _numberInput({
-    required String label,
-    required double value,
-    required String unit,
-    required int decimals,
-    required ColorScheme cs,
-    required ValueChanged<double> onChanged,
-  }) {
-    final ctrl = TextEditingController(text: value.toStringAsFixed(decimals));
+// ==========================================
+// 提取出来的一个单独负责数字输入的 StatefulWidget
+// 用于保持 TextField 自身的 Controller 和 FocusNode 状态
+// ==========================================
+class _NumberInputWidget extends StatefulWidget {
+  final String label;
+  final double value;
+  final String unit;
+  final int decimals;
+  final ColorScheme cs;
+  final ValueChanged<double> onChanged;
 
+  const _NumberInputWidget({
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.decimals,
+    required this.cs,
+    required this.onChanged,
+  });
+
+  @override
+  State<_NumberInputWidget> createState() => _NumberInputWidgetState();
+}
+
+class _NumberInputWidgetState extends State<_NumberInputWidget> {
+  late final TextEditingController _ctrl;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(
+      text: widget.value.toStringAsFixed(widget.decimals),
+    );
+    _focusNode = FocusNode();
+    _focusNode.addListener(_syncTextOnFocusLost);
+  }
+
+  void _syncTextOnFocusLost() {
+    if (!_focusNode.hasFocus) {
+      _ctrl.text = widget.value.toStringAsFixed(widget.decimals);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _NumberInputWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value && !_focusNode.hasFocus) {
+      _ctrl.text = widget.value.toStringAsFixed(widget.decimals);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_syncTextOnFocusLost);
+    _ctrl.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+        Text(
+          widget.label,
+          style: TextStyle(fontSize: 12, color: widget.cs.onSurfaceVariant),
+        ),
         const SizedBox(height: 4),
         TextField(
-          controller: ctrl,
+          controller: _ctrl,
+          focusNode: _focusNode,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             isDense: true,
-            suffixText: unit.isNotEmpty ? unit : null,
+            suffixText: widget.unit.isNotEmpty ? widget.unit : null,
             border: const OutlineInputBorder(),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 10,
@@ -302,7 +354,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           onChanged: (v) {
             final d = double.tryParse(v);
-            if (d != null) onChanged(d);
+            if (d != null) {
+              widget.onChanged(d);
+            }
           },
         ),
       ],
