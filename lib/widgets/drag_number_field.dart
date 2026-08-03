@@ -1,13 +1,15 @@
+import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'number_keypad.dart';
 
-/// 长按数字框约 0.7s 后不松手上下滑动即可调节数值。
+/// 数字框：单击弹出本软件自带的小键盘编辑，长按约 0.7s 后上下滑动调节。
 ///
-/// - 长按识别前手指移动超过触摸容差会放弃（让位给页面滚动）；
-/// - 长按生效后前 24px 为“安全区”，手指遮挡不影响微调；
-/// - 超过安全区后非线性加速：离起点越远，数值变化越快；
-/// - 数值每跳动一次触发一次震动反馈。
+/// - 编辑时数字全部选中、可直接输入新值，右侧临时显示红圈叉号可清空；
+/// - 键盘宽度约为屏幕 1/2、高度约 1/3，位置动态调整，避免遮挡当前卡片
+///   及其左右相邻卡片；
+/// - 长按拖动：前 24px 为安全区，超过后非线性加速，数值跳动带震动。
 class DragNumberField extends StatefulWidget {
   final String label;
   final double value;
@@ -42,11 +44,28 @@ class _DragNumberFieldState extends State<DragNumberField> {
   double _startValue = 0;
   double _lastSent = 0;
 
+  bool _editing = false;
+  late TextEditingController _editCtrl;
+  OverlayEntry? _keypadEntry;
+
   bool get _usable =>
       widget.enabled &&
       widget.min.isFinite &&
       widget.max.isFinite &&
       widget.min <= widget.max;
+
+  @override
+  void initState() {
+    super.initState();
+    _editCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _removeKeypad();
+    _editCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +76,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
       opacity: _usable ? 1 : 0.45,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _usable ? _editViaDialog : null,
+        onTap: (_usable && !_editing) ? _startEditing : null,
         child: RawGestureDetector(
           gestures: {
             LongPressGestureRecognizer:
@@ -67,8 +86,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
               ),
               (recognizer) {
                 recognizer
-                  ..onLongPressStart = _usable ? _onStart : null
-                  ..onLongPressMoveUpdate = _usable ? _onMove : null
+                  ..onLongPressStart = (_usable && !_editing) ? _onStart : null
+                  ..onLongPressMoveUpdate = (_usable && !_editing) ? _onMove : null
                   ..onLongPressEnd = _onEnd
                   ..onLongPressCancel = _onCancel;
               },
@@ -79,34 +98,86 @@ class _DragNumberFieldState extends State<DragNumberField> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: cs.surfaceContainerHighest
-                  .withAlpha(_armed ? 220 : 120),
+                  .withAlpha(_editing ? 220 : (_armed ? 220 : 120)),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: _armed ? cs.primary : cs.outlineVariant.withAlpha(140),
-                width: _armed ? 2 : 1.2,
+                color: _editing || _armed
+                    ? cs.primary
+                    : cs.outlineVariant.withAlpha(140),
+                width: _editing || _armed ? 2 : 1.2,
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    if (_editing)
+                      SizedBox(
+                        height: 28,
+                        child: TextField(
+                          controller: _editCtrl,
+                          readOnly: true,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: cs.primary,
+                          ),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      )
+                    else
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          display,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: _armed ? cs.primary : cs.onSurface,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    display,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: _armed ? cs.primary : cs.onSurface,
+                if (_editing)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _clearEdit,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: const BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -115,45 +186,96 @@ class _DragNumberFieldState extends State<DragNumberField> {
     );
   }
 
-  Future<void> _editViaDialog() async {
-    final ctrl = TextEditingController(
-      text: widget.value.isFinite ? widget.value.toStringAsFixed(0) : '',
+  // ==================== Keypad editing ====================
+
+  void _startEditing() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.hasSize) return;
+    final overlay = Overlay.of(context);
+    final media = MediaQuery.of(context);
+    final screenW = media.size.width;
+    final screenH = media.size.height;
+    final keypadW = screenW * 0.5;
+    final keypadH = screenH * 0.33;
+    final fieldTop = renderBox.localToGlobal(Offset.zero).dy;
+    final fieldBottom = fieldTop + renderBox.size.height;
+    final fieldCenterX =
+        renderBox.localToGlobal(Offset.zero).dx + renderBox.size.width / 2;
+
+    // 键盘优先出现在字段下方；下方空间不足时放到上方，避免遮挡卡片。
+    final double top;
+    if (screenH - fieldBottom >= keypadH + 8) {
+      top = fieldBottom + 8;
+    } else {
+      top = math.max(4, fieldTop - keypadH - 8);
+    }
+    final left = (fieldCenterX - keypadW / 2)
+        .clamp(4.0, math.max(4, screenW - keypadW - 4))
+        .toDouble();
+
+    _editCtrl.text = widget.value.isFinite
+        ? widget.value.toStringAsFixed(0)
+        : '';
+    _editCtrl.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _editCtrl.text.length,
     );
-    final input = await showDialog<double>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('输入${widget.label}'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            suffixText: widget.unit.isNotEmpty ? widget.unit : null,
-            border: const OutlineInputBorder(),
-          ),
-          onSubmitted: (v) => Navigator.of(dialogContext).pop(
-            double.tryParse(v),
-          ),
+
+    _keypadEntry = OverlayEntry(
+      builder: (_) => Positioned(
+        left: left,
+        top: top,
+        width: keypadW,
+        height: keypadH,
+        child: NumberKeypad(
+          onDigit: _insertDigit,
+          onConfirm: _commitEdit,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(
-              double.tryParse(ctrl.text),
-            ),
-            child: const Text('确定'),
-          ),
-        ],
       ),
     );
+    overlay.insert(_keypadEntry!);
+    setState(() => _editing = true);
+  }
+
+  void _insertDigit(String digit) {
+    if (_editCtrl.text == '0') {
+      _editCtrl.text = digit;
+      _editCtrl.selection = TextSelection.collapsed(offset: 1);
+      return;
+    }
+    final sel = _editCtrl.selection;
+    if (sel.isValid && sel.start != sel.end) {
+      final newText = _editCtrl.text.replaceRange(sel.start, sel.end, digit);
+      _editCtrl.text = newText;
+      _editCtrl.selection = TextSelection.collapsed(offset: sel.start + 1);
+    } else {
+      final newText = _editCtrl.text + digit;
+      _editCtrl.text = newText;
+      _editCtrl.selection = TextSelection.collapsed(offset: newText.length);
+    }
+  }
+
+  void _clearEdit() {
+    _editCtrl.text = '';
+    _editCtrl.selection = const TextSelection.collapsed(offset: 0);
+  }
+
+  void _commitEdit() {
+    final input = double.tryParse(_editCtrl.text);
+    _removeKeypad();
+    setState(() => _editing = false);
     if (input == null || input.isNaN || input.isInfinite) return;
     final clamped = input.clamp(widget.min, widget.max);
     if ((clamped - widget.value).abs() < 1e-9) return;
     widget.onChanged(clamped);
   }
+
+  void _removeKeypad() {
+    _keypadEntry?.remove();
+    _keypadEntry = null;
+  }
+
+  // ==================== Long-press drag ====================
 
   void _onStart(LongPressStartDetails details) {
     HapticFeedback.mediumImpact();

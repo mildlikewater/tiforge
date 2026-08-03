@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/main.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
+import 'package:tiforge/widgets/number_keypad.dart';
 
 void main() {
   testWidgets('App shell renders navigation bar', (WidgetTester tester) async {
@@ -102,22 +103,24 @@ void main() {
     // Default grade TA1 (4.51): 600*600*1000*4.51e-6 = 1623.6 kg.
     expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
 
-    // 右上角牌号选择器
-    await tester.tap(find.byIcon(Icons.science_outlined));
+    // 右上角显示当前牌号，点击弹出选择菜单
+    expect(find.text('TA1'), findsOneWidget);
+    await tester.tap(find.text('TA1'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TC4').last);
     await tester.pumpAndSettle();
 
+    expect(find.text('TC4'), findsOneWidget);
     expect(find.widgetWithText(TextField, '1595'), findsOneWidget);
   });
 
-  testWidgets('settings grade management can add and delete grades',
+  testWidgets('grade page can add and delete grades',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text('牌号'));
     await tester.pumpAndSettle();
 
     final addBtn = find.text('添加牌号');
@@ -169,7 +172,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('g'), findsWidgets);
-    expect(find.widgetWithText(TextField, '1623600'), findsOneWidget);
+    // 超过 4 位按 3 位分组显示
+    expect(find.widgetWithText(TextField, '1 623 600'), findsOneWidget);
 
     await tester.longPress(find.text('g').first);
     await tester.pumpAndSettle();
@@ -246,7 +250,7 @@ void main() {
     );
   });
 
-  testWidgets('click number opens input dialog to edit',
+  testWidgets('click number opens custom keypad to edit',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const TiForgeApp());
@@ -263,19 +267,100 @@ void main() {
     await tester.tap(sideField);
     await tester.pumpAndSettle();
 
-    final dialogField = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
+    // 自定义数字键盘弹出，原数字全部选中
+    expect(find.byType(NumberKeypad), findsOneWidget);
+    expect(
+      find.descendant(of: sideField, matching: find.widgetWithText(TextField, '849')),
+      findsOneWidget,
     );
-    expect(dialogField, findsOneWidget);
-    await tester.enterText(dialogField, '700');
-    await tester.tap(find.text('确定'));
+
+    // 输入 7、0、0 -> 替换全选内容为 700
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('7')),
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('0')),
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('0')),
+    );
+    await tester.pump();
+    expect(
+      find.descendant(of: sideField, matching: find.widgetWithText(TextField, '700')),
+      findsOneWidget,
+    );
+
+    // 点击绿色对号收起键盘并提交
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(
       find.descendant(
         of: find.byType(DragNumberField).first,
         matching: find.text('700'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(NumberKeypad), findsNothing);
+  });
+
+  testWidgets('keypad red X clears value before confirm',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    final sideField = find.byType(DragNumberField).first;
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+
+    // 红圈叉号清空
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    expect(
+      find.descendant(of: sideField, matching: find.widgetWithText(TextField, '')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('7')),
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('5')),
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('0')),
+    );
+    await tester.pump();
+    expect(
+      find.descendant(of: sideField, matching: find.widgetWithText(TextField, '750')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(DragNumberField).first,
+        matching: find.text('750'),
       ),
       findsOneWidget,
     );

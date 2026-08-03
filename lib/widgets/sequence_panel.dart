@@ -88,7 +88,7 @@ class _BaseSummary extends StatelessWidget {
             ),
           ),
           Text(
-            '${p.displayWeightForUnit().round()} ${p.weightUnitLabel}',
+            '${formatWeightText(p.displayWeightForUnit())} ${p.weightUnitLabel}',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,

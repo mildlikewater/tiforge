@@ -18,7 +18,6 @@ class CalculatorPage extends StatelessWidget {
         title: const Text('TiForge'),
         actions: [
           PopupMenuButton<String>(
-            icon: const Icon(Icons.science_outlined),
             tooltip: '选择牌号',
             onSelected: (name) {
               for (final g in p.alloyGrades) {
@@ -28,6 +27,23 @@ class CalculatorPage extends StatelessWidget {
                 }
               }
             },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    p.alloyGradeName,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down),
+                ],
+              ),
+            ),
             itemBuilder: (context) {
               final cs = Theme.of(context).colorScheme;
               return [

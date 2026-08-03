@@ -64,7 +64,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
     _syncing = true;
     if (!_weightFocus.hasFocus) {
       final w = p.displayWeightForUnit();
-      _weightCtrl.text = w > 0 ? w.round().toString() : '';
+      _weightCtrl.text = w > 0 ? formatWeightText(w) : '';
     }
     if (!_sideFocus.hasFocus) {
       final v = p.displaySideOrDiameter();

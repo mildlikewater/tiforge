@@ -43,6 +43,22 @@ const List<AlloyGrade> kDefaultAlloyGrades = [
   AlloyGrade('TC18', 4.65),
 ];
 
+/// 理论重量显示：超过 4 位时按 3 位一组用空格分隔（如 1 623 600）。
+String formatWeightText(double v) {
+  if (!v.isFinite) return '';
+  final rounded = v.round();
+  final neg = rounded < 0 ? '-' : '';
+  final digits = rounded.abs().toString();
+  if (digits.length <= 4) return '$neg$digits';
+  final buf = StringBuffer(neg);
+  for (var i = 0; i < digits.length; i++) {
+    buf.write(digits[i]);
+    final remaining = digits.length - i - 1;
+    if (remaining > 0 && remaining % 3 == 0) buf.write(' ');
+  }
+  return buf.toString();
+}
+
 class ForgingProvider extends ChangeNotifier {
   // === Base Material Parameters ===
   double _weight = 0.0;
