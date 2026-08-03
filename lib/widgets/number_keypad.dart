@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// 本软件自带数字小键盘：3 列 4 排，仅包含 0-9 和绿色的对号。
-/// 对号按钮位于右下角，占 2 列 1 排。
+/// 按计算器习惯排列（数字从下往上增大），对号位于右下角占 2 列 1 排。
 class NumberKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onConfirm;
@@ -25,14 +25,14 @@ class NumberKeypad extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         child: Column(
           children: [
-            _digitRow(cs, const ['1', '2', '3']),
-            _digitRow(cs, const ['4', '5', '6']),
             _digitRow(cs, const ['7', '8', '9']),
+            _digitRow(cs, const ['4', '5', '6']),
+            _digitRow(cs, const ['1', '2', '3']),
             const SizedBox(height: 6),
             Expanded(
               child: Row(
                 children: [
-                  _digitButton(cs, '0'),
+                  Expanded(child: _digitButton(cs, '0')),
                   const SizedBox(width: 6),
                   Expanded(
                     flex: 2,

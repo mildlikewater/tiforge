@@ -39,6 +39,9 @@ class DragNumberField extends StatefulWidget {
 class _DragNumberFieldState extends State<DragNumberField> {
   static const double _safeZone = 24;
 
+  /// 当前打开的编辑会话（全局唯一，避免同时弹出多个数字键盘）。
+  static _DragNumberFieldState? _openEditor;
+
   bool _armed = false;
   double _startDy = 0;
   double _startValue = 0;
@@ -63,6 +66,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
   @override
   void dispose() {
     _removeKeypad();
+    if (_openEditor == this) _openEditor = null;
     _editCtrl.dispose();
     super.dispose();
   }
@@ -189,6 +193,11 @@ class _DragNumberFieldState extends State<DragNumberField> {
   // ==================== Keypad editing ====================
 
   void _startEditing() {
+    if (_openEditor != null && _openEditor != this) {
+      _openEditor!._cancelEdit();
+    }
+    _openEditor = this;
+
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null || !renderBox.hasSize) return;
     final overlay = Overlay.of(context);
@@ -262,12 +271,21 @@ class _DragNumberFieldState extends State<DragNumberField> {
 
   void _commitEdit() {
     final input = double.tryParse(_editCtrl.text);
-    _removeKeypad();
-    setState(() => _editing = false);
+    _closeEditing();
     if (input == null || input.isNaN || input.isInfinite) return;
     final clamped = input.clamp(widget.min, widget.max);
     if ((clamped - widget.value).abs() < 1e-9) return;
     widget.onChanged(clamped);
+  }
+
+  void _cancelEdit() {
+    _closeEditing();
+  }
+
+  void _closeEditing() {
+    _removeKeypad();
+    if (_openEditor == this) _openEditor = null;
+    if (mounted) setState(() => _editing = false);
   }
 
   void _removeKeypad() {

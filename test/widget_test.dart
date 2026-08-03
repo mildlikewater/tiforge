@@ -274,6 +274,34 @@ void main() {
       findsOneWidget,
     );
 
+    // 计算器布局：数字从下往上增大；0 占 1 列、对号占 2 列
+    final keypadRect = tester.getRect(find.byType(NumberKeypad));
+    final zeroBtn = find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(NumberKeypad),
+            matching: find.text('0'),
+          ),
+          matching: find.byType(Material),
+        )
+        .first;
+    final checkBtn = find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(NumberKeypad),
+            matching: find.byIcon(Icons.check_rounded),
+          ),
+          matching: find.byType(Material),
+        )
+        .first;
+    final zeroRect = tester.getRect(zeroBtn);
+    final checkRect = tester.getRect(checkBtn);
+    expect(zeroRect.width, closeTo((keypadRect.width - 22) / 3, 3));
+    expect(
+      checkRect.width,
+      closeTo((keypadRect.width - 22) * 2 / 3, 3),
+    );
+
     // 输入 7、0、0 -> 替换全选内容为 700
     await tester.tap(
       find.descendant(of: find.byType(NumberKeypad), matching: find.text('7')),
@@ -307,6 +335,41 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(NumberKeypad), findsNothing);
+  });
+
+  testWidgets('only one number keypad can be open at a time',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('三墩三拔'));
+    await tester.pumpAndSettle();
+
+    final first = find.byType(DragNumberField).first;
+    await tester.ensureVisible(first);
+    await tester.pumpAndSettle();
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+    expect(find.byType(NumberKeypad), findsOneWidget);
+
+    // 点击另一个数字框：前一个键盘关闭，只保留一个新键盘
+    final last = find.byType(DragNumberField).last;
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NumberKeypad), findsOneWidget);
+    expect(
+      find.descendant(of: first, matching: find.byType(TextField)),
+      findsNothing,
+      reason: '前一个编辑会话应已关闭',
+    );
   });
 
   testWidgets('keypad red X clears value before confirm',
