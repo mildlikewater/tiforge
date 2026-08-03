@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../widgets/matrix_panel.dart';
 import '../widgets/forging_card.dart';
+import '../widgets/multi_pass_panel.dart';
 import '../widgets/settings_widgets.dart';
 
 class CalculatorPage extends StatelessWidget {
@@ -36,8 +37,8 @@ class CalculatorPage extends StatelessWidget {
             const MatrixPanel(),
             const SizedBox(height: 20),
 
-            // Slider adjustment settings
-            _SliderSettingsPanel(),
+            // Process mode: 1-1 / 2-2 / 3-3
+            _ProcessModeSelector(),
             const SizedBox(height: 20),
 
             // Process Order Toggle
@@ -45,15 +46,47 @@ class CalculatorPage extends StatelessWidget {
               upsetFirst: p.upsetFirst,
               onChanged: (v) => p.setUpsetFirst(v),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // Card 1
-            const ForgingCard(cardIndex: 1),
-            // Card 2
-            const ForgingCard(cardIndex: 2),
+            // Slider adjustment settings
+            _SliderSettingsPanel(),
+            const SizedBox(height: 20),
+
+            if (p.isMultiMode)
+              const MultiPassPanel()
+            else ...[
+              // Card 1
+              const ForgingCard(cardIndex: 1),
+              // Card 2
+              const ForgingCard(cardIndex: 2),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ProcessModeSelector extends StatelessWidget {
+  const _ProcessModeSelector();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<ForgingProvider>();
+
+    return SegmentedToggle<ProcessMode>(
+      value: p.processMode,
+      options: const [
+        ProcessMode.single,
+        ProcessMode.doublePass,
+        ProcessMode.triplePass,
+      ],
+      labelFormatter: (m) => switch (m) {
+        ProcessMode.single => '一对一',
+        ProcessMode.doublePass => '两墩两拔',
+        ProcessMode.triplePass => '三墩三拔',
+      },
+      onChanged: (m) => p.setProcessMode(m),
     );
   }
 }

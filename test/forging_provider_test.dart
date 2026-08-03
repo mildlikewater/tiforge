@@ -84,4 +84,61 @@ void main() {
       expect(p.card1K, greaterThanOrEqualTo(1.0));
     });
   });
+
+  group('多道次镦拔序列', () {
+    test('两墩两拔生成4步且K值不小于1、体积守恒', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.setProcessMode(ProcessMode.doublePass);
+
+      expect(p.sequenceStepCount, 4);
+      expect(p.sequenceSteps.length, 4);
+      expect(p.sequenceSteps[0].isUpsetting, isTrue);
+      expect(p.sequenceSteps[1].isUpsetting, isFalse);
+      for (final s in p.sequenceSteps) {
+        expect(s.k, greaterThanOrEqualTo(1.0));
+        expect(s.area * s.length, closeTo(p.volume, 1e-6));
+      }
+    });
+
+    test('三墩三拔生成6步，先拔时交替', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.setUpsetFirst(false);
+      p.setProcessMode(ProcessMode.triplePass);
+
+      expect(p.sequenceStepCount, 6);
+      expect(p.sequenceSteps[0].isUpsetting, isFalse);
+      expect(p.sequenceSteps[1].isUpsetting, isTrue);
+      for (final s in p.sequenceSteps) {
+        expect(s.k, greaterThanOrEqualTo(1.0));
+      }
+    });
+
+    test('调整某一步边长后后续步骤重算', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.setProcessMode(ProcessMode.doublePass);
+
+      final before = p.sequenceStepSide(2);
+      p.setSequenceStepSide(1, p.sequenceStepSideMin(1));
+      expect(p.sequenceStepSide(2), isNot(closeTo(before, 1e-9)));
+      expect(p.sequenceSteps[1].k, greaterThanOrEqualTo(1.0));
+      expect(p.sequenceSteps[2].k, greaterThanOrEqualTo(1.0));
+    });
+
+    test('毛坯参数变化后序列自动重算', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(400);
+      p.setLength(1000);
+      p.setProcessMode(ProcessMode.doublePass);
+
+      final before = p.sequenceStepSide(0);
+      p.setSideOrDiameter(500);
+      expect(p.sequenceStepSide(0), isNot(closeTo(before, 1e-9)));
+    });
+  });
 }

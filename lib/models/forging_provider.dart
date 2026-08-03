@@ -8,6 +8,18 @@ enum ParamType { weight, side, length }
 
 enum WeightUnit { kg, g }
 
+enum ProcessMode { single, doublePass, triplePass }
+
+/// 多道次镦拔序列中的一步（镦粗或拔长）。
+class ForgingSequenceStep {
+  ForgingSequenceStep({required this.isUpsetting});
+
+  final bool isUpsetting;
+  double area = 0;
+  double length = 0;
+  double k = 1;
+}
+
 /// 常见钛合金牌号及其典型密度 (g/cm³)。
 /// 密度可在设置页手动微调，手动修改后牌号显示为“自定义”。
 class AlloyGrade {
@@ -42,6 +54,10 @@ class ForgingProvider extends ChangeNotifier {
 
   // === Process Order ===
   bool _upsetFirst = true;
+
+  // === Multi-pass Sequence ===
+  ProcessMode _processMode = ProcessMode.single;
+  final List<ForgingSequenceStep> _seqSteps = [];
 
   // === Card 1 State ===
   double _card1Area = 0.0;
@@ -78,6 +94,14 @@ class ForgingProvider extends ChangeNotifier {
   bool get isSquare => _shapeType == ShapeType.square;
   List<ParamType> get modOrder => List.unmodifiable(_modOrder);
   bool get upsetFirst => _upsetFirst;
+  ProcessMode get processMode => _processMode;
+  bool get isMultiMode => _processMode != ProcessMode.single;
+  List<ForgingSequenceStep> get sequenceSteps => List.unmodifiable(_seqSteps);
+  int get sequenceStepCount => switch (_processMode) {
+        ProcessMode.single => 0,
+        ProcessMode.doublePass => 4,
+        ProcessMode.triplePass => 6,
+      };
 
   double get card1Area => _card1Area;
   double get card1Length => _card1Length;
@@ -202,6 +226,38 @@ class ForgingProvider extends ChangeNotifier {
     return volume / card2AreaMinEffective;
   }
 
+  // === Multi-pass sequence step accessors ===
+
+  double sequenceStepSide(int index) {
+    if (index < 0 || index >= _seqSteps.length) return 0;
+    return _areaToSide(_seqSteps[index].area, isSquare);
+  }
+
+  double sequenceStepSideMin(int index) {
+    final b = _sequenceStepAreaBounds(index);
+    return b == null ? 0 : _areaToSide(b.$1, isSquare);
+  }
+
+  double sequenceStepSideMax(int index) {
+    final b = _sequenceStepAreaBounds(index);
+    return b == null ? 0 : _areaToSide(b.$2, isSquare);
+  }
+
+  double sequenceStepLengthMin(int index) {
+    final b = _sequenceStepAreaBounds(index);
+    if (b == null || volume <= 0) return 0;
+    return volume / b.$2;
+  }
+
+  double sequenceStepLengthMax(int index) {
+    final b = _sequenceStepAreaBounds(index);
+    if (b == null || volume <= 0) return 0;
+    return volume / b.$1;
+  }
+
+  bool sequenceStepRangeValid(int index) =>
+      _sequenceStepAreaBounds(index) != null;
+
   // === Static helpers ===
 
   static double _areaToSide(double area, bool isSquare) {
@@ -288,6 +344,7 @@ class ForgingProvider extends ChangeNotifier {
     _minSideOrDiameter = v;
     _saveSetting('minSide', v);
     _clampCardsToBounds();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -296,6 +353,7 @@ class ForgingProvider extends ChangeNotifier {
     _maxSideOrDiameter = v;
     _saveSetting('maxSide', v);
     _clampCardsToBounds();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -333,6 +391,7 @@ class ForgingProvider extends ChangeNotifier {
     _saveSetting('alloyGrade', _alloyGradeName);
     _recalculatePassive();
     _recalculateCards();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -344,6 +403,7 @@ class ForgingProvider extends ChangeNotifier {
     _saveSetting('density', grade.density);
     _recalculatePassive();
     _recalculateCards();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -362,6 +422,7 @@ class ForgingProvider extends ChangeNotifier {
     _bumpModOrder(ParamType.weight);
     _recalculatePassive();
     _recalculateCards();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -371,6 +432,7 @@ class ForgingProvider extends ChangeNotifier {
     _bumpModOrder(ParamType.side);
     _recalculatePassive();
     _recalculateCards();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -380,6 +442,7 @@ class ForgingProvider extends ChangeNotifier {
     _bumpModOrder(ParamType.length);
     _recalculatePassive();
     _recalculateCards();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -388,6 +451,7 @@ class ForgingProvider extends ChangeNotifier {
     _shapeType = type;
     _recalculatePassive();
     _recalculateCards();
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -438,6 +502,14 @@ class ForgingProvider extends ChangeNotifier {
     if (_upsetFirst == v) return;
     _upsetFirst = v;
     _recalculateCards();
+    _recalculateSequence();
+    notifyListeners();
+  }
+
+  void setProcessMode(ProcessMode mode) {
+    if (_processMode == mode) return;
+    _processMode = mode;
+    _recalculateSequence();
     notifyListeners();
   }
 
@@ -606,6 +678,94 @@ class ForgingProvider extends ChangeNotifier {
     _card2Area = a;
     _card2Length = v / a;
     _card2K = card2IsUpsetting ? a / _card1Area : _card1Area / a;
+    notifyListeners();
+  }
+
+  // ==================== Multi-pass Sequence Logic ====================
+
+  /// 某一步的面积有效范围：设备限制与工序方向（镦粗只增、拔长只减）
+  /// 的交集。范围不存在（min > max）时返回 null，表示该工序不可行。
+  (double, double)? _sequenceStepAreaBounds(int index) {
+    if (!hasBaseValues || index < 0 || index >= _seqSteps.length) return null;
+    final step = _seqSteps[index];
+    final prevArea = index == 0 ? baseArea : _seqSteps[index - 1].area;
+    final minA = _sideToArea(_minSideOrDiameter, isSquare);
+    final maxA = _sideToArea(_maxSideOrDiameter, isSquare);
+
+    if (step.isUpsetting) {
+      final lo = math.max(minA, prevArea);
+      final hi = maxA;
+      return lo <= hi ? (lo, hi) : null;
+    } else {
+      final lo = minA;
+      final hi = math.min(maxA, prevArea);
+      return lo <= hi ? (lo, hi) : null;
+    }
+  }
+
+  void _recalculateSequence() {
+    _seqSteps.clear();
+    if (_processMode == ProcessMode.single || !hasBaseValues) return;
+
+    final count = sequenceStepCount;
+    for (var i = 0; i < count; i++) {
+      final isUp = _upsetFirst ? i.isEven : i.isOdd;
+      _seqSteps.add(ForgingSequenceStep(isUpsetting: isUp));
+    }
+    _recomputeSequenceFrom(0);
+  }
+
+  void _recomputeSequenceFrom(int fromIndex) {
+    for (var i = fromIndex; i < _seqSteps.length; i++) {
+      final step = _seqSteps[i];
+      final prevArea = i == 0 ? baseArea : _seqSteps[i - 1].area;
+      final bounds = _sequenceStepAreaBounds(i);
+      if (bounds == null) {
+        step.area = prevArea;
+      } else {
+        final target =
+            step.isUpsetting ? prevArea * _targetK : prevArea / _targetK;
+        step.area = target.clamp(bounds.$1, bounds.$2);
+      }
+      step.length = volume / step.area;
+      step.k = step.isUpsetting ? step.area / prevArea : prevArea / step.area;
+    }
+  }
+
+  void setSequenceStepSide(int index, double sideOrDiam) {
+    if (!hasBaseValues || index < 0 || index >= _seqSteps.length) return;
+    final bounds = _sequenceStepAreaBounds(index);
+    if (bounds == null) return;
+
+    final clamped = sideOrDiam.clamp(
+      sequenceStepSideMin(index),
+      sequenceStepSideMax(index),
+    );
+    final step = _seqSteps[index];
+    step.area = _sideToArea(clamped, isSquare);
+    step.length = volume / step.area;
+    final prevArea = index == 0 ? baseArea : _seqSteps[index - 1].area;
+    step.k = step.isUpsetting ? step.area / prevArea : prevArea / step.area;
+    _recomputeSequenceFrom(index + 1);
+    notifyListeners();
+  }
+
+  void setSequenceStepLength(int index, double len) {
+    if (!hasBaseValues || len <= 0 || index < 0 || index >= _seqSteps.length) {
+      return;
+    }
+    final bounds = _sequenceStepAreaBounds(index);
+    if (bounds == null) return;
+
+    var a = volume / len;
+    var side = _areaToSide(a, isSquare);
+    side = side.clamp(sequenceStepSideMin(index), sequenceStepSideMax(index));
+    final step = _seqSteps[index];
+    step.area = _sideToArea(side, isSquare);
+    step.length = volume / step.area;
+    final prevArea = index == 0 ? baseArea : _seqSteps[index - 1].area;
+    step.k = step.isUpsetting ? step.area / prevArea : prevArea / step.area;
+    _recomputeSequenceFrom(index + 1);
     notifyListeners();
   }
 }

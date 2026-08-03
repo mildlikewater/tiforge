@@ -130,7 +130,7 @@ class SegmentedToggle<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final n = options.length;
-    final selectedIndex = options.indexOf(value);
+    final selectedIndex = options.indexOf(value).clamp(0, n - 1);
 
     return Container(
       height: 36,

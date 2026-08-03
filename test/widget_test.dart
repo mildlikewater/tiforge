@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/main.dart';
+import 'package:tiforge/widgets/drag_number_field.dart';
 
 void main() {
   testWidgets('App shell renders navigation bar', (WidgetTester tester) async {
@@ -36,6 +37,8 @@ void main() {
     // Calculation page: matrix side(0) weight(1) length(2),
     // then slider settings 最小(3) 最大(4), then card fields.
     final minField = find.byType(TextField).at(3);
+    await tester.ensureVisible(minField);
+    await tester.pumpAndSettle();
     await tester.tap(minField);
     await tester.pump();
 
@@ -130,5 +133,55 @@ void main() {
     await tester.longPress(find.text('g').first);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+  });
+
+  testWidgets('multi pass mode shows step cards and drag adjusts numbers',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('两墩两拔'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 镦粗'), findsOneWidget);
+    expect(find.text('2 拔长'), findsOneWidget);
+    expect(find.text('3 镦粗'), findsOneWidget);
+    expect(find.text('4 拔长'), findsOneWidget);
+
+    // Step 1 (镦粗) side starts at the 800 max. Drag the number field down.
+    final sideField = find.byType(DragNumberField).first;
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: sideField, matching: find.text('800')),
+      findsOneWidget,
+    );
+
+    final gesture = await tester.startGesture(tester.getCenter(sideField));
+    await tester.pump(const Duration(milliseconds: 800)); // 长按 0.7s 生效
+
+    // 安全区：小幅滑动不应改变数值。
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    expect(
+      find.descendant(of: sideField, matching: find.text('800')),
+      findsOneWidget,
+    );
+
+    // 继续下滑 80px（累计 100px）触发非线性调节。
+    await gesture.moveBy(const Offset(0, 80));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: sideField, matching: find.text('800')),
+      findsNothing,
+    );
   });
 }
