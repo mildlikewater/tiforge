@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import '../widgets/settings_widgets.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -67,38 +67,9 @@ class _SettingsPageState extends State<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           children: [
-            // Section: Side/Diameter Bounds
-            _sectionHeader('边长/直径限制', cs),
-            _buildRangeSetting(
-              context,
-              lowLabel: '最小值',
-              highLabel: '最大值',
-              lowValue: p.minSideOrDiameter,
-              highValue: p.maxSideOrDiameter,
-              unit: 'mm',
-              decimals: 0,
-              lowValidator: (v) => v > 0 && v < p.maxSideOrDiameter,
-              highValidator: (v) => v > p.minSideOrDiameter,
-              onLowChanged: (v) => p.setMinSideOrDiameter(v),
-              onHighChanged: (v) => p.setMaxSideOrDiameter(v),
-            ),
-
-            const Divider(height: 32),
-
-            // Section: Slider Step
-            _sectionHeader('滑动调节步长 (mm)', cs),
-            _SegmentedToggle<int>(
-              value: p.sliderStep,
-              options: const [1, 2, 5],
-              labelFormatter: (v) => '$v',
-              onChanged: (v) => p.setSliderStep(v),
-            ),
-
-            const Divider(height: 32),
-
             // Section: Display Rounding
             _sectionHeader('取整规则', cs),
-            _SegmentedToggle<int>(
+            SegmentedToggle<int>(
               value: p.displayRounding,
               options: const [1, 5, 10],
               labelFormatter: (v) => '$v',
@@ -245,7 +216,7 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Row(
         children: [
           Expanded(
-            child: _NumberInputWidget(
+            child: NumberInputWidget(
               label: lowLabel,
               value: lowValue,
               unit: unit,
@@ -257,7 +228,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: _NumberInputWidget(
+            child: NumberInputWidget(
               label: highLabel,
               value: highValue,
               unit: unit,
@@ -270,208 +241,5 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
-  }
-}
-
-// ==========================================
-// 提取出来的一个单独负责数字输入的 StatefulWidget
-// 用于保持 TextField 自身的 Controller 和 FocusNode 状态
-// ==========================================
-class _NumberInputWidget extends StatefulWidget {
-  final String label;
-  final double value;
-  final String unit;
-  final int decimals;
-  final ColorScheme cs;
-  final bool Function(double) isValid;
-  final ValueChanged<double> onChanged;
-
-  const _NumberInputWidget({
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.decimals,
-    required this.cs,
-    required this.isValid,
-    required this.onChanged,
-  });
-
-  @override
-  State<_NumberInputWidget> createState() => _NumberInputWidgetState();
-}
-
-class _NumberInputWidgetState extends State<_NumberInputWidget> {
-  late final TextEditingController _ctrl;
-  late final FocusNode _focusNode;
-  bool _error = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(
-      text: widget.value.toStringAsFixed(widget.decimals),
-    );
-    _focusNode = FocusNode();
-    _focusNode.addListener(_syncTextOnFocusLost);
-  }
-
-  void _syncTextOnFocusLost() {
-    if (!_focusNode.hasFocus) {
-      _error = false;
-      _ctrl.text = widget.value.toStringAsFixed(widget.decimals);
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _NumberInputWidget oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value && !_focusNode.hasFocus) {
-      _error = false;
-      _ctrl.text = widget.value.toStringAsFixed(widget.decimals);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusNode.removeListener(_syncTextOnFocusLost);
-    _ctrl.dispose();
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          widget.label,
-          style: TextStyle(fontSize: 12, color: widget.cs.onSurfaceVariant),
-        ),
-        const SizedBox(height: 4),
-        TextField(
-          controller: _ctrl,
-          focusNode: _focusNode,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(
-            color: _error ? Colors.orange : widget.cs.onSurface,
-          ),
-          decoration: InputDecoration(
-            isDense: true,
-            suffixText: widget.unit.isNotEmpty ? widget.unit : null,
-            border: const OutlineInputBorder(),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 10,
-            ),
-          ),
-          onChanged: (v) {
-            final d = double.tryParse(v);
-            if (d == null || d.isNaN || d.isInfinite) {
-              setState(() => _error = v.isNotEmpty);
-              return;
-            }
-            if (!widget.isValid(d)) {
-              setState(() => _error = true);
-              return;
-            }
-            setState(() => _error = false);
-            widget.onChanged(d);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _SegmentedToggle<T> extends StatelessWidget {
-  final T value;
-  final List<T> options;
-  final String Function(T) labelFormatter;
-  final ValueChanged<T> onChanged;
-
-  const _SegmentedToggle({
-    required this.value,
-    required this.options,
-    required this.labelFormatter,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final n = options.length;
-    final selectedIndex = options.indexOf(value);
-
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cs.outlineVariant.withAlpha(128), width: 1.5),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segW = constraints.maxWidth / n;
-
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              AnimatedAlign(
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.elasticOut,
-                alignment: _alignmentForIndex(selectedIndex, n),
-                child: Container(
-                  width: segW,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              Row(
-                children: List.generate(n, (i) {
-                  final selected = i == selectedIndex;
-                  return Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        onChanged(options[i]);
-                      },
-                      child: SizedBox(
-                        height: double.infinity,
-                        child: Center(
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 250),
-                            style: TextStyle(
-                              fontSize: selected ? 15 : 13,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: selected
-                                  ? cs.onPrimary
-                                  : cs.onSurfaceVariant,
-                            ),
-                            child: Text(labelFormatter(options[i])),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Alignment _alignmentForIndex(int index, int total) {
-    if (total <= 1) return Alignment.center;
-    final x = -1.0 + (2.0 * index / (total - 1));
-    return Alignment(x, 0);
   }
 }

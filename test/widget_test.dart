@@ -33,11 +33,9 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('设置'));
-    await tester.pumpAndSettle();
-
-    // Settings page first TextField is the "最小值" input.
-    final minField = find.byType(TextField).at(0);
+    // Calculation page: matrix side(0) weight(1) length(2),
+    // then slider settings 最小(3) 最大(4), then card fields.
+    final minField = find.byType(TextField).at(3);
     await tester.tap(minField);
     await tester.pump();
 
@@ -78,7 +76,10 @@ void main() {
     expect(find.text('边长 mm'), findsOneWidget);
 
     // Card mini toggle: tap card1's circle -> card1 becomes round.
-    await tester.tap(find.byIcon(Icons.circle_outlined).at(1));
+    final card1Circle = find.byIcon(Icons.circle_outlined).at(1);
+    await tester.ensureVisible(card1Circle);
+    await tester.pumpAndSettle();
+    await tester.tap(card1Circle);
     await tester.pumpAndSettle();
     expect(find.text('直径'), findsOneWidget);
   });

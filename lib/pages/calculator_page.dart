@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../widgets/matrix_panel.dart';
 import '../widgets/forging_card.dart';
+import '../widgets/settings_widgets.dart';
 
 class CalculatorPage extends StatelessWidget {
   const CalculatorPage({super.key});
@@ -35,6 +36,10 @@ class CalculatorPage extends StatelessWidget {
             const MatrixPanel(),
             const SizedBox(height: 20),
 
+            // Slider adjustment settings
+            _SliderSettingsPanel(),
+            const SizedBox(height: 20),
+
             // Process Order Toggle
             _ProcessOrderToggle(
               upsetFirst: p.upsetFirst,
@@ -49,6 +54,78 @@ class CalculatorPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SliderSettingsPanel extends StatelessWidget {
+  const _SliderSettingsPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<ForgingProvider>();
+    final cs = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            '滑块调节',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: cs.primary,
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            Text(
+              '步长',
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SegmentedToggle<int>(
+                value: p.sliderStep,
+                options: const [1, 2, 5],
+                labelFormatter: (v) => '$v mm',
+                onChanged: (v) => p.setSliderStep(v),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: NumberInputWidget(
+                label: '最小边长/直径',
+                value: p.minSideOrDiameter,
+                unit: 'mm',
+                decimals: 0,
+                cs: cs,
+                isValid: (v) => v > 0 && v < p.maxSideOrDiameter,
+                onChanged: (v) => p.setMinSideOrDiameter(v),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: NumberInputWidget(
+                label: '最大边长/直径',
+                value: p.maxSideOrDiameter,
+                unit: 'mm',
+                decimals: 0,
+                cs: cs,
+                isValid: (v) => v > p.minSideOrDiameter,
+                onChanged: (v) => p.setMaxSideOrDiameter(v),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
