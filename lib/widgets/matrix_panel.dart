@@ -134,58 +134,82 @@ class _MatrixPanelState extends State<MatrixPanel> {
   Widget _buildShapeToggle(ForgingProvider p, ColorScheme cs) {
     final isSq = p.isSquare;
 
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        p.setShapeType(isSq ? ShapeType.round : ShapeType.square);
-      },
-      child: Container(
-        height: 72,
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final halfW = constraints.maxWidth / 2;
+    return Container(
+      height: 72,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final halfW = constraints.maxWidth / 2;
 
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedAlign(
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.elasticOut,
-                  alignment: isSq ? Alignment.centerLeft : Alignment.centerRight,
-                  child: Container(
-                    width: halfW,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedAlign(
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.elasticOut,
+                alignment: isSq ? Alignment.centerLeft : Alignment.centerRight,
+                child: Container(
+                  width: halfW,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: halfW,
-                      child: Center(
-                        child: Icon(Icons.square_outlined, size: 28,
-                            color: isSq ? cs.onPrimary : cs.onSurfaceVariant),
-                      ),
-                    ),
-                    SizedBox(
-                      width: halfW,
-                      child: Center(
-                        child: Icon(Icons.circle_outlined, size: 28,
-                            color: !isSq ? cs.onPrimary : cs.onSurfaceVariant),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
+              ),
+              Row(
+                children: [
+                  _shapeHalf(
+                    halfW: halfW,
+                    cs: cs,
+                    selected: isSq,
+                    icon: Icons.square_outlined,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      p.setShapeType(ShapeType.square);
+                    },
+                  ),
+                  _shapeHalf(
+                    halfW: halfW,
+                    cs: cs,
+                    selected: !isSq,
+                    icon: Icons.circle_outlined,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      p.setShapeType(ShapeType.round);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _shapeHalf({
+    required double halfW,
+    required ColorScheme cs,
+    required bool selected,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: halfW,
+        height: double.infinity,
+        child: Center(
+          child: Icon(
+            icon,
+            size: 28,
+            color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+          ),
         ),
       ),
     );

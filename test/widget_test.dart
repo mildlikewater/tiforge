@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/main.dart';
 
 void main() {
@@ -24,5 +25,61 @@ void main() {
     expect(tester.takeException(), isNull);
     // The impossible upsetting operation falls back to K = 1.00.
     expect(find.text('K=1.00'), findsOneWidget);
+  });
+
+  testWidgets('min side field keeps focus while typing or deleting',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    // Settings page first TextField is the "最小值" input.
+    final minField = find.byType(TextField).at(0);
+    await tester.tap(minField);
+    await tester.pump();
+
+    bool minFocused() {
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: minField, matching: find.byType(EditableText)),
+      );
+      return editable.focusNode.hasFocus;
+    }
+
+    await tester.enterText(minField, '5');
+    await tester.pump();
+    expect(minFocused(), isTrue, reason: 'typing "5" must keep focus');
+
+    await tester.enterText(minField, '50');
+    await tester.pump();
+    expect(minFocused(), isTrue, reason: 'typing "50" must keep focus');
+
+    await tester.enterText(minField, '5');
+    await tester.pump();
+    expect(minFocused(), isTrue, reason: 'deleting back to "5" must keep focus');
+  });
+
+  testWidgets('shape toggles select the tapped side',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    // MatrixPanel top-left toggle: tap circle -> base becomes round.
+    await tester.tap(find.byIcon(Icons.circle_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.text('直径 mm'), findsOneWidget);
+
+    // Tap square -> base becomes square again.
+    await tester.tap(find.byIcon(Icons.square_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.text('边长 mm'), findsOneWidget);
+
+    // Card mini toggle: tap card1's circle -> card1 becomes round.
+    await tester.tap(find.byIcon(Icons.circle_outlined).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('直径'), findsOneWidget);
   });
 }

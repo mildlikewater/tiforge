@@ -129,38 +129,35 @@ class _SettingsPageState extends State<SettingsPage> {
             _sectionHeader('密度调整', cs),
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                children: [
-                  const Text('密度值'),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: 120,
-                    child: TextField(
-                      controller: _densityCtrl,
-                      focusNode: _densityFocus,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: TextStyle(
-                        color: _densityError ? Colors.orange : cs.onSurface,
-                      ),
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        suffixText: 'g/cm³',
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (v) {
-                        final d = double.tryParse(v);
-                        if (d == null || d <= 0 || d >= 20) {
-                          setState(() => _densityError = v.isNotEmpty);
-                          return;
-                        }
-                        setState(() => _densityError = false);
-                        p.setDensity(d);
-                      },
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 120,
+                  child: TextField(
+                    controller: _densityCtrl,
+                    focusNode: _densityFocus,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    style: TextStyle(
+                      color: _densityError ? Colors.orange : cs.onSurface,
+                    ),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      suffixText: 'g/cm³',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (v) {
+                      final d = double.tryParse(v);
+                      if (d == null || d <= 0 || d >= 20) {
+                        setState(() => _densityError = v.isNotEmpty);
+                        return;
+                      }
+                      setState(() => _densityError = false);
+                      p.setDensity(d);
+                    },
                   ),
-                ],
+                ),
               ),
             ),
 

@@ -156,6 +156,10 @@ class _ForgingCardState extends State<ForgingCard> {
               Text(title,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: cs.onSurface)),
               const Spacer(),
+              if (showWarning) ...[
+                Icon(Icons.warning_amber_rounded, size: 18, color: cs.error),
+                const SizedBox(width: 4),
+              ],
               Text(
                 'K=${k.toStringAsFixed(2)}',
                 style: TextStyle(
@@ -164,20 +168,16 @@ class _ForgingCardState extends State<ForgingCard> {
                   color: showWarning ? cs.error : cs.onSurfaceVariant,
                 ),
               ),
-              if (showWarning) ...[
-                const SizedBox(width: 4),
-                Icon(Icons.warning_amber_rounded, size: 18, color: cs.error),
-              ],
               const SizedBox(width: 10),
               _MiniShapeToggle(
                 isSquare: cardIsSquare,
                 cs: cs,
-                onToggle: () {
+                onSelect: (type) {
                   HapticFeedback.lightImpact();
                   if (_isCard1) {
-                    p.setCard1ShapeType(cardIsSquare ? ShapeType.round : ShapeType.square);
+                    p.setCard1ShapeType(type);
                   } else {
-                    p.setCard2ShapeType(cardIsSquare ? ShapeType.round : ShapeType.square);
+                    p.setCard2ShapeType(type);
                   }
                 },
               ),
@@ -321,74 +321,84 @@ class _ForgingCardState extends State<ForgingCard> {
 class _MiniShapeToggle extends StatelessWidget {
   final bool isSquare;
   final ColorScheme cs;
-  final VoidCallback onToggle;
+  final ValueChanged<ShapeType> onSelect;
 
   const _MiniShapeToggle({
     required this.isSquare,
     required this.cs,
-    required this.onToggle,
+    required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onToggle,
-      child: Container(
-        width: 56,
-        height: 28,
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final halfW = 28.0;
-            final capsuleW = 24.0;
-            final capsuleH = 24.0;
-
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedAlign(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.elasticOut,
-                  alignment: isSquare ? Alignment.centerLeft : Alignment.centerRight,
-                  child: SizedBox(
-                    width: halfW,
-                    height: 28,
-                    child: Center(
-                      child: Container(
-                        width: capsuleW,
-                        height: capsuleH,
-                        decoration: BoxDecoration(
-                          color: cs.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
+    return Container(
+      width: 56,
+      height: 28,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.elasticOut,
+            alignment: isSquare ? Alignment.centerLeft : Alignment.centerRight,
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Center(
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: halfW,
-                      child: Center(
-                        child: Icon(Icons.square_outlined, size: 14,
-                            color: isSquare ? cs.onPrimary : cs.onSurfaceVariant),
-                      ),
-                    ),
-                    SizedBox(
-                      width: halfW,
-                      child: Center(
-                        child: Icon(Icons.circle_outlined, size: 14,
-                            color: !isSquare ? cs.onPrimary : cs.onSurfaceVariant),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              _half(
+                cs: cs,
+                selected: isSquare,
+                icon: Icons.square_outlined,
+                onTap: () => onSelect(ShapeType.square),
+              ),
+              _half(
+                cs: cs,
+                selected: !isSquare,
+                icon: Icons.circle_outlined,
+                onTap: () => onSelect(ShapeType.round),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _half({
+    required ColorScheme cs,
+    required bool selected,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 28,
+        height: double.infinity,
+        child: Center(
+          child: Icon(
+            icon,
+            size: 14,
+            color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+          ),
         ),
       ),
     );
