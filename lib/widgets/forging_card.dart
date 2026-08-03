@@ -252,8 +252,16 @@ class _ForgingCardState extends State<ForgingCard> {
     required ValueChanged<String> onTextChanged,
     required ValueChanged<double> onSliderChanged,
   }) {
-    final safeValue = sliderValue.isNaN || sliderValue.isInfinite ? min : sliderValue.clamp(min, max);
-    final range = max - min;
+    // When the operation is impossible within the configured limits the
+    // effective bounds can be inverted (min > max). Degenerate the slider
+    // to a single position instead of passing an invalid range to Slider.
+    final rangeValid = min.isFinite && max.isFinite && min <= max;
+    final safeMin =
+        (rangeValid ? min : (sliderValue.isFinite ? sliderValue : 0)).toDouble();
+    final safeMax = (rangeValid ? max : safeMin).toDouble();
+    final rawValue = sliderValue.isNaN || sliderValue.isInfinite ? safeMin : sliderValue;
+    final safeValue = rawValue.clamp(safeMin, safeMax).toDouble();
+    final range = safeMax - safeMin;
     final divisions = range > 0 ? (range / step).round().clamp(1, 500) : 1;
 
     return Row(
@@ -298,8 +306,8 @@ class _ForgingCardState extends State<ForgingCard> {
         Expanded(
           child: Slider(
             value: safeValue,
-            min: min,
-            max: max,
+            min: safeMin,
+            max: safeMax,
             divisions: enabled ? divisions : null,
             activeColor: cs.primary,
             onChanged: enabled ? onSliderChanged : null,

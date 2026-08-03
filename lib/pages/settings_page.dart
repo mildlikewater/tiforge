@@ -77,6 +77,8 @@ class _SettingsPageState extends State<SettingsPage> {
               highValue: p.maxSideOrDiameter,
               unit: 'mm',
               decimals: 0,
+              lowValidator: (v) => v > 0 && v < p.maxSideOrDiameter,
+              highValidator: (v) => v > p.minSideOrDiameter,
               onLowChanged: (v) => p.setMinSideOrDiameter(v),
               onHighChanged: (v) => p.setMaxSideOrDiameter(v),
             ),
@@ -115,6 +117,8 @@ class _SettingsPageState extends State<SettingsPage> {
               highValue: p.kWarningHigh,
               unit: '',
               decimals: 2,
+              lowValidator: (v) => v > 0 && v < p.kWarningHigh,
+              highValidator: (v) => v > p.kWarningLow,
               onLowChanged: (v) => p.setKWarningLow(v),
               onHighChanged: (v) => p.setKWarningHigh(v),
             ),
@@ -232,6 +236,8 @@ class _SettingsPageState extends State<SettingsPage> {
     required double highValue,
     required String unit,
     required int decimals,
+    required bool Function(double) lowValidator,
+    required bool Function(double) highValidator,
     required ValueChanged<double> onLowChanged,
     required ValueChanged<double> onHighChanged,
   }) {
@@ -248,6 +254,7 @@ class _SettingsPageState extends State<SettingsPage> {
               unit: unit,
               decimals: decimals,
               cs: cs,
+              isValid: lowValidator,
               onChanged: onLowChanged,
             ),
           ),
@@ -259,6 +266,7 @@ class _SettingsPageState extends State<SettingsPage> {
               unit: unit,
               decimals: decimals,
               cs: cs,
+              isValid: highValidator,
               onChanged: onHighChanged,
             ),
           ),
@@ -278,6 +286,7 @@ class _NumberInputWidget extends StatefulWidget {
   final String unit;
   final int decimals;
   final ColorScheme cs;
+  final bool Function(double) isValid;
   final ValueChanged<double> onChanged;
 
   const _NumberInputWidget({
@@ -286,6 +295,7 @@ class _NumberInputWidget extends StatefulWidget {
     required this.unit,
     required this.decimals,
     required this.cs,
+    required this.isValid,
     required this.onChanged,
   });
 
@@ -296,6 +306,7 @@ class _NumberInputWidget extends StatefulWidget {
 class _NumberInputWidgetState extends State<_NumberInputWidget> {
   late final TextEditingController _ctrl;
   late final FocusNode _focusNode;
+  bool _error = false;
 
   @override
   void initState() {
@@ -309,6 +320,7 @@ class _NumberInputWidgetState extends State<_NumberInputWidget> {
 
   void _syncTextOnFocusLost() {
     if (!_focusNode.hasFocus) {
+      _error = false;
       _ctrl.text = widget.value.toStringAsFixed(widget.decimals);
     }
   }
@@ -317,6 +329,7 @@ class _NumberInputWidgetState extends State<_NumberInputWidget> {
   void didUpdateWidget(covariant _NumberInputWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.value != oldWidget.value && !_focusNode.hasFocus) {
+      _error = false;
       _ctrl.text = widget.value.toStringAsFixed(widget.decimals);
     }
   }
@@ -343,6 +356,9 @@ class _NumberInputWidgetState extends State<_NumberInputWidget> {
           controller: _ctrl,
           focusNode: _focusNode,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(
+            color: _error ? Colors.orange : widget.cs.onSurface,
+          ),
           decoration: InputDecoration(
             isDense: true,
             suffixText: widget.unit.isNotEmpty ? widget.unit : null,
@@ -354,9 +370,16 @@ class _NumberInputWidgetState extends State<_NumberInputWidget> {
           ),
           onChanged: (v) {
             final d = double.tryParse(v);
-            if (d != null) {
-              widget.onChanged(d);
+            if (d == null || d.isNaN || d.isInfinite) {
+              setState(() => _error = v.isNotEmpty);
+              return;
             }
+            if (!widget.isValid(d)) {
+              setState(() => _error = true);
+              return;
+            }
+            setState(() => _error = false);
+            widget.onChanged(d);
           },
         ),
       ],

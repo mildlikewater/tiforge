@@ -101,35 +101,79 @@ class ForgingProvider extends ChangeNotifier {
   double get _card2MinArea => _sideToArea(_minSideOrDiameter, _card2IsSquare);
   double get _card2MaxArea => _sideToArea(_maxSideOrDiameter, _card2IsSquare);
 
+  // Effective per-card area bounds: the intersection of the equipment
+  // side/diameter limits and the physical direction of the operation.
+  // Upsetting must grow the cross-section (area >= reference), drawing must
+  // shrink it (area <= reference), otherwise the operation is impossible.
+  double get card1AreaMinEffective {
+    if (!hasBaseValues) return 0;
+    return card1IsUpsetting
+        ? math.max(_card1MinArea, baseArea)
+        : _card1MinArea;
+  }
+
+  double get card1AreaMaxEffective {
+    if (!hasBaseValues) return 0;
+    return card1IsUpsetting
+        ? _card1MaxArea
+        : math.min(_card1MaxArea, baseArea);
+  }
+
+  double get card2AreaMinEffective {
+    if (!hasBaseValues || _card1Area <= 0) return 0;
+    return card2IsUpsetting
+        ? math.max(_card2MinArea, _card1Area)
+        : _card2MinArea;
+  }
+
+  double get card2AreaMaxEffective {
+    if (!hasBaseValues || _card1Area <= 0) return 0;
+    return card2IsUpsetting
+        ? _card2MaxArea
+        : math.min(_card2MaxArea, _card1Area);
+  }
+
+  /// Whether the operation can be performed within the configured limits
+  /// (i.e. the effective area bounds are not inverted).
+  bool get card1RangeValid =>
+      hasBaseValues &&
+      card1AreaMinEffective > 0 &&
+      card1AreaMinEffective <= card1AreaMaxEffective;
+
+  bool get card2RangeValid =>
+      hasBaseValues &&
+      card2AreaMinEffective > 0 &&
+      card2AreaMinEffective <= card2AreaMaxEffective;
+
   // Card side/diameter (derived from area, per-card shape)
   double get card1SideOrDiameter => _areaToSide(_card1Area, _card1IsSquare);
   double get card2SideOrDiameter => _areaToSide(_card2Area, _card2IsSquare);
 
-  // Side/diameter slider bounds (shared from settings)
-  double get card1SideMin => _minSideOrDiameter;
-  double get card1SideMax => _maxSideOrDiameter;
-  double get card2SideMin => _minSideOrDiameter;
-  double get card2SideMax => _maxSideOrDiameter;
+  // Side/diameter slider bounds (per-card, effective for the operation)
+  double get card1SideMin => _areaToSide(card1AreaMinEffective, _card1IsSquare);
+  double get card1SideMax => _areaToSide(card1AreaMaxEffective, _card1IsSquare);
+  double get card2SideMin => _areaToSide(card2AreaMinEffective, _card2IsSquare);
+  double get card2SideMax => _areaToSide(card2AreaMaxEffective, _card2IsSquare);
 
-  // Dynamic length slider bounds (per-card, derived from per-card area bounds)
+  // Dynamic length slider bounds (per-card, derived from effective area bounds)
   double get card1LengthMin {
-    if (volume <= 0 || _card1MaxArea <= 0) return 0;
-    return volume / _card1MaxArea;
+    if (!card1RangeValid || volume <= 0) return 0;
+    return volume / card1AreaMaxEffective;
   }
 
   double get card1LengthMax {
-    if (volume <= 0 || _card1MinArea <= 0) return 0;
-    return volume / _card1MinArea;
+    if (!card1RangeValid || volume <= 0) return 0;
+    return volume / card1AreaMinEffective;
   }
 
   double get card2LengthMin {
-    if (volume <= 0 || _card2MaxArea <= 0) return 0;
-    return volume / _card2MaxArea;
+    if (!card2RangeValid || volume <= 0) return 0;
+    return volume / card2AreaMaxEffective;
   }
 
   double get card2LengthMax {
-    if (volume <= 0 || _card2MinArea <= 0) return 0;
-    return volume / _card2MinArea;
+    if (!card2RangeValid || volume <= 0) return 0;
+    return volume / card2AreaMinEffective;
   }
 
   // === Static helpers ===
@@ -276,13 +320,42 @@ class ForgingProvider extends ChangeNotifier {
 
   void setCard1ShapeType(ShapeType type) {
     _card1IsSquare = type == ShapeType.square;
-    _recalculateCards();
+    if (hasBaseValues) {
+      if (card1RangeValid) {
+        _card1Area = _card1Area.clamp(
+          card1AreaMinEffective,
+          card1AreaMaxEffective,
+        );
+        _card1Length = volume / _card1Area;
+        _card1K = card1IsUpsetting ? _card1Area / baseArea : baseArea / _card1Area;
+      } else {
+        _card1Area = baseArea;
+        _card1Length = volume / _card1Area;
+        _card1K = 1.0;
+      }
+      _recalculateCard2();
+    }
     notifyListeners();
   }
 
   void setCard2ShapeType(ShapeType type) {
     _card2IsSquare = type == ShapeType.square;
-    _recalculateCards();
+    if (hasBaseValues) {
+      if (card2RangeValid) {
+        _card2Area = _card2Area.clamp(
+          card2AreaMinEffective,
+          card2AreaMaxEffective,
+        );
+        _card2Length = volume / _card2Area;
+        _card2K = card2IsUpsetting
+            ? _card2Area / _card1Area
+            : _card1Area / _card2Area;
+      } else {
+        _card2Area = _card1Area;
+        _card2Length = volume / _card2Area;
+        _card2K = 1.0;
+      }
+    }
     notifyListeners();
   }
 
@@ -343,14 +416,18 @@ class ForgingProvider extends ChangeNotifier {
     final a0 = baseArea;
     final v = volume;
 
-    // --- Card 1: clamp target side/diameter, then convert to area ---
-    final targetA1 = card1IsUpsetting ? a0 * _targetK : a0 / _targetK;
-    final targetSide1 = _areaToSide(targetA1, _card1IsSquare);
-    final clampedSide1 = targetSide1.clamp(
-      _minSideOrDiameter,
-      _maxSideOrDiameter,
-    );
-    _card1Area = _sideToArea(clampedSide1, _card1IsSquare);
+    // --- Card 1: clamp target area to the effective bounds ---
+    if (card1RangeValid) {
+      final targetA1 = card1IsUpsetting ? a0 * _targetK : a0 / _targetK;
+      _card1Area = targetA1.clamp(
+        card1AreaMinEffective,
+        card1AreaMaxEffective,
+      );
+    } else {
+      // The operation cannot be performed within the configured limits;
+      // fall back to K = 1 (no change) instead of an inverted result.
+      _card1Area = a0;
+    }
     _card1Length = v / _card1Area;
     _card1K = card1IsUpsetting ? _card1Area / a0 : a0 / _card1Area;
 
@@ -361,15 +438,18 @@ class ForgingProvider extends ChangeNotifier {
     if (!hasBaseValues) return;
 
     final v = volume;
-    final targetA2 = card2IsUpsetting
-        ? _card1Area * _targetK
-        : _card1Area / _targetK;
-    final targetSide2 = _areaToSide(targetA2, _card2IsSquare);
-    final clampedSide2 = targetSide2.clamp(
-      _minSideOrDiameter,
-      _maxSideOrDiameter,
-    );
-    _card2Area = _sideToArea(clampedSide2, _card2IsSquare);
+
+    if (card2RangeValid) {
+      final targetA2 = card2IsUpsetting
+          ? _card1Area * _targetK
+          : _card1Area / _targetK;
+      _card2Area = targetA2.clamp(
+        card2AreaMinEffective,
+        card2AreaMaxEffective,
+      );
+    } else {
+      _card2Area = _card1Area;
+    }
     _card2Length = v / _card2Area;
     _card2K = card2IsUpsetting
         ? _card2Area / _card1Area
@@ -381,15 +461,25 @@ class ForgingProvider extends ChangeNotifier {
     final v = volume;
     final a0 = baseArea;
 
-    var side1 = _areaToSide(_card1Area, _card1IsSquare);
-    side1 = side1.clamp(_minSideOrDiameter, _maxSideOrDiameter);
-    _card1Area = _sideToArea(side1, _card1IsSquare);
+    if (card1RangeValid) {
+      _card1Area = _card1Area.clamp(
+        card1AreaMinEffective,
+        card1AreaMaxEffective,
+      );
+    } else {
+      _card1Area = a0;
+    }
     _card1Length = v / _card1Area;
     _card1K = card1IsUpsetting ? _card1Area / a0 : a0 / _card1Area;
 
-    var side2 = _areaToSide(_card2Area, _card2IsSquare);
-    side2 = side2.clamp(_minSideOrDiameter, _maxSideOrDiameter);
-    _card2Area = _sideToArea(side2, _card2IsSquare);
+    if (card2RangeValid) {
+      _card2Area = _card2Area.clamp(
+        card2AreaMinEffective,
+        card2AreaMaxEffective,
+      );
+    } else {
+      _card2Area = _card1Area;
+    }
     _card2Length = v / _card2Area;
     _card2K = card2IsUpsetting
         ? _card2Area / _card1Area
@@ -399,8 +489,8 @@ class ForgingProvider extends ChangeNotifier {
   // ==================== Card Slider Setters ====================
 
   void setCard1SideOrDiameter(double sideOrDiam) {
-    if (!hasBaseValues) return;
-    final clamped = sideOrDiam.clamp(_minSideOrDiameter, _maxSideOrDiameter);
+    if (!hasBaseValues || !card1RangeValid) return;
+    final clamped = sideOrDiam.clamp(card1SideMin, card1SideMax);
     final a = _sideToArea(clamped, _card1IsSquare);
     _card1Area = a;
     _card1Length = volume / a;
@@ -410,8 +500,8 @@ class ForgingProvider extends ChangeNotifier {
   }
 
   void setCard2SideOrDiameter(double sideOrDiam) {
-    if (!hasBaseValues) return;
-    final clamped = sideOrDiam.clamp(_minSideOrDiameter, _maxSideOrDiameter);
+    if (!hasBaseValues || !card2RangeValid) return;
+    final clamped = sideOrDiam.clamp(card2SideMin, card2SideMax);
     final a = _sideToArea(clamped, _card2IsSquare);
     _card2Area = a;
     _card2Length = volume / a;
@@ -420,11 +510,11 @@ class ForgingProvider extends ChangeNotifier {
   }
 
   void setCard1Length(double len) {
-    if (!hasBaseValues || len <= 0) return;
+    if (!hasBaseValues || !card1RangeValid || len <= 0) return;
     final v = volume;
     var a = v / len;
     var side = _areaToSide(a, _card1IsSquare);
-    side = side.clamp(_minSideOrDiameter, _maxSideOrDiameter);
+    side = side.clamp(card1SideMin, card1SideMax);
     a = _sideToArea(side, _card1IsSquare);
     _card1Area = a;
     _card1Length = v / a;
@@ -434,11 +524,11 @@ class ForgingProvider extends ChangeNotifier {
   }
 
   void setCard2Length(double len) {
-    if (!hasBaseValues || len <= 0) return;
+    if (!hasBaseValues || !card2RangeValid || len <= 0) return;
     final v = volume;
     var a = v / len;
     var side = _areaToSide(a, _card2IsSquare);
-    side = side.clamp(_minSideOrDiameter, _maxSideOrDiameter);
+    side = side.clamp(card2SideMin, card2SideMax);
     a = _sideToArea(side, _card2IsSquare);
     _card2Area = a;
     _card2Length = v / a;

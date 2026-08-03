@@ -63,7 +63,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
   void _syncControllers(ForgingProvider p) {
     _syncing = true;
     if (!_weightFocus.hasFocus) {
-      final w = p.weight;
+      final w = p.displayWeight();
       _weightCtrl.text = w > 0 ? w.round().toString() : '';
     }
     if (!_sideFocus.hasFocus) {
@@ -231,14 +231,18 @@ class _MatrixPanelState extends State<MatrixPanel> {
                 ),
                 onChanged: (v) {
                   if (_syncing) return;
-                  final val = double.tryParse(v) ?? 0;
+                  final val = double.tryParse(v);
+                  if (val == null || val.isNaN || val.isInfinite) return;
                   switch (type) {
                     case ParamType.weight:
                       p.setWeight(val);
+                      break;
                     case ParamType.side:
                       p.setSideOrDiameter(val);
+                      break;
                     case ParamType.length:
                       p.setLength(val);
+                      break;
                   }
                 },
               ),
