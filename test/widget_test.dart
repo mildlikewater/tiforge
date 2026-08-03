@@ -102,13 +102,55 @@ void main() {
     // Default grade TA1 (4.51): 600*600*1000*4.51e-6 = 1623.6 kg.
     expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButton<String>));
+    // 右上角牌号选择器
+    await tester.tap(find.byIcon(Icons.science_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TC4').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('4.43 g/cm³'), findsOneWidget);
     expect(find.widgetWithText(TextField, '1595'), findsOneWidget);
+  });
+
+  testWidgets('settings grade management can add and delete grades',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    final addBtn = find.text('添加牌号');
+    await tester.dragUntilVisible(
+      addBtn,
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(addBtn);
+    await tester.pumpAndSettle();
+
+    final dialogFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(dialogFields.at(0), 'TC19');
+    await tester.enterText(dialogFields.at(1), '4.62');
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TC19'), findsOneWidget);
+
+    final tc19Row = find.widgetWithText(ListTile, 'TC19');
+    await tester.tap(
+      find.descendant(
+        of: tc19Row,
+        matching: find.byIcon(Icons.delete_outline),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('TC19'), findsNothing);
   });
 
   testWidgets('long press weight unit toggles kg/g display',

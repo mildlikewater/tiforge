@@ -17,12 +17,54 @@ class CalculatorPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('TiForge'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.description_outlined),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('该页面施工中...')),
-              );
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.science_outlined),
+            tooltip: '选择牌号',
+            onSelected: (name) {
+              for (final g in p.alloyGrades) {
+                if (g.name == name) {
+                  p.setAlloyGrade(g);
+                  break;
+                }
+              }
+            },
+            itemBuilder: (context) {
+              final cs = Theme.of(context).colorScheme;
+              return [
+                for (final g in p.alloyGrades)
+                  PopupMenuItem(
+                    value: g.name,
+                    child: Row(
+                      children: [
+                        Icon(
+                          g.name == p.alloyGradeName
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 16,
+                          color: g.name == p.alloyGradeName
+                              ? cs.primary
+                              : cs.outlineVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            g.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          g.density.toStringAsFixed(2),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ];
             },
           ),
         ],
