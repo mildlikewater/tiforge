@@ -13,19 +13,18 @@ void main() {
     expect(find.text('设置'), findsOneWidget);
   });
 
-  testWidgets('base beyond max side does not crash the card sliders',
+  testWidgets('base input with auto bounds works without crash',
       (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    // MatrixPanel text fields: 0 = side/diameter, 1 = weight, 2 = length.
     await tester.enterText(find.byType(TextField).at(0), '900');
     await tester.enterText(find.byType(TextField).at(2), '1000');
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    // The impossible upsetting operation falls back to K = 1.00.
-    expect(find.text('K=1.00'), findsOneWidget);
+    expect(find.text('1 镦粗'), findsOneWidget);
   });
 
   testWidgets('min side field keeps focus while typing or deleting',
@@ -34,11 +33,11 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    // Calculation page: matrix side(0) weight(1) length(2),
-    // then slider settings 最小(3) 最大(4), then card fields.
-    final minField = find.byType(TextField).at(3);
-    await tester.ensureVisible(minField);
+    await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
+
+    // Settings page first TextField is the "最小值" input.
+    final minField = find.byType(TextField).at(0);
     await tester.tap(minField);
     await tester.pump();
 
@@ -68,21 +67,24 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
     // MatrixPanel top-left toggle: tap circle -> base becomes round.
-    await tester.tap(find.byIcon(Icons.circle_outlined).first);
+    await tester.tap(find.byIcon(Icons.circle_outlined).at(0));
     await tester.pumpAndSettle();
     expect(find.text('直径 mm'), findsOneWidget);
 
-    // Tap square -> base becomes square again.
-    await tester.tap(find.byIcon(Icons.square_outlined).first);
+    await tester.tap(find.byIcon(Icons.square_outlined).at(0));
     await tester.pumpAndSettle();
     expect(find.text('边长 mm'), findsOneWidget);
 
-    // Card mini toggle: tap card1's circle -> card1 becomes round.
-    final card1Circle = find.byIcon(Icons.circle_outlined).at(1);
-    await tester.ensureVisible(card1Circle);
+    // Sequence step shape toggle: step 2 (拔长) -> round.
+    final step2Circle = find.byIcon(Icons.circle_outlined).at(2);
+    await tester.ensureVisible(step2Circle);
     await tester.pumpAndSettle();
-    await tester.tap(card1Circle);
+    await tester.tap(step2Circle);
     await tester.pumpAndSettle();
     expect(find.text('直径'), findsOneWidget);
   });
@@ -93,18 +95,16 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    // Base 600x600 mm, length 1000 mm, weight passive.
     await tester.enterText(find.byType(TextField).at(0), '600');
     await tester.enterText(find.byType(TextField).at(2), '1000');
     await tester.pumpAndSettle();
 
-    // Default grade 纯钛 (4.51): 600*600*1000*4.51e-6 = 1623.6 kg.
+    // Default grade TA1 (4.51): 600*600*1000*4.51e-6 = 1623.6 kg.
     expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
 
-    // Switch to TC4 (4.43) -> weight becomes 1594.8 kg.
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('TC4 (Ti-6Al-4V)').last);
+    await tester.tap(find.text('TC4').last);
     await tester.pumpAndSettle();
 
     expect(find.text('4.43 g/cm³'), findsOneWidget);
@@ -129,10 +129,26 @@ void main() {
     expect(find.text('g'), findsWidgets);
     expect(find.widgetWithText(TextField, '1623600'), findsOneWidget);
 
-    // Toggle back to kg.
     await tester.longPress(find.text('g').first);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+  });
+
+  testWidgets('single mode uses unified step cards without sliders',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('单次镦拔'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 镦粗'), findsOneWidget);
+    expect(find.text('2 拔长'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
   });
 
   testWidgets('multi pass mode shows step cards and drag adjusts numbers',
@@ -153,12 +169,12 @@ void main() {
     expect(find.text('3 镦粗'), findsOneWidget);
     expect(find.text('4 拔长'), findsOneWidget);
 
-    // Step 1 (镦粗) side starts at the 800 max. Drag the number field down.
+    // Step 1 (镦粗) side = sqrt(720000) ≈ 848.5 -> shows "849".
     final sideField = find.byType(DragNumberField).first;
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: sideField, matching: find.text('800')),
+      find.descendant(of: sideField, matching: find.text('849')),
       findsOneWidget,
     );
 
@@ -169,19 +185,57 @@ void main() {
     await gesture.moveBy(const Offset(0, 20));
     await tester.pump();
     expect(
-      find.descendant(of: sideField, matching: find.text('800')),
+      find.descendant(of: sideField, matching: find.text('849')),
       findsOneWidget,
     );
 
-    // 继续下滑 80px（累计 100px）触发非线性调节。
+    // 继续下滑 80px（累计 100px）触发非线性调节：849 - 30 = 819。
     await gesture.moveBy(const Offset(0, 80));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(of: sideField, matching: find.text('800')),
-      findsNothing,
+      find.descendant(
+        of: find.byType(DragNumberField).first,
+        matching: find.text('819'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('click number opens input dialog to edit',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    final sideField = find.byType(DragNumberField).first;
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+
+    final dialogField = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(dialogField, findsOneWidget);
+    await tester.enterText(dialogField, '700');
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(DragNumberField).first,
+        matching: find.text('700'),
+      ),
+      findsOneWidget,
     );
   });
 }

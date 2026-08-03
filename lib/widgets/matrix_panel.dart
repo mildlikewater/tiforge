@@ -164,7 +164,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
               underline: const SizedBox.shrink(),
               borderRadius: BorderRadius.circular(12),
               items: [
-                for (final g in kAlloyGrades)
+                for (final g in p.alloyGrades)
                   DropdownMenuItem(
                     value: g.name,
                     child: Text(
@@ -176,7 +176,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
               ],
               onChanged: (name) {
                 if (name == null) return;
-                for (final g in kAlloyGrades) {
+                for (final g in p.alloyGrades) {
                   if (g.name == name) {
                     HapticFeedback.selectionClick();
                     p.setAlloyGrade(g);

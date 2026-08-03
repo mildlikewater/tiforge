@@ -67,6 +67,42 @@ class _SettingsPageState extends State<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           children: [
+            // Section: Slider Step
+            _sectionHeader('滑动调节步长 (mm)', cs),
+            SegmentedToggle<int>(
+              value: p.sliderStep,
+              options: const [1, 2, 5, 10],
+              labelFormatter: (v) => '$v',
+              onChanged: (v) => p.setSliderStep(v),
+            ),
+
+            const Divider(height: 32),
+
+            // Section: Side/Diameter Bounds
+            _sectionHeader('边长/直径限制', cs),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('自动计算范围'),
+              subtitle: const Text('根据毛坯尺寸自动推算，可手动覆盖'),
+              value: p.autoBounds,
+              onChanged: (v) => p.setAutoBounds(v),
+            ),
+            _buildRangeSetting(
+              context,
+              lowLabel: '最小值',
+              highLabel: '最大值',
+              lowValue: p.minSideOrDiameter,
+              highValue: p.maxSideOrDiameter,
+              unit: 'mm',
+              decimals: 0,
+              lowValidator: (v) => v > 0 && v < p.maxSideOrDiameter,
+              highValidator: (v) => v > p.minSideOrDiameter,
+              onLowChanged: (v) => p.setMinSideOrDiameter(v),
+              onHighChanged: (v) => p.setMaxSideOrDiameter(v),
+            ),
+
+            const Divider(height: 32),
+
             // Section: Display Rounding
             _sectionHeader('取整规则', cs),
             SegmentedToggle<int>(

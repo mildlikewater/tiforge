@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import 'drag_number_field.dart';
+import 'shape_toggle.dart';
 
-/// 多道次镦拔（两墩两拔 / 三墩三拔）计算面板。
-/// 不提供进度条，数字采用长按后上下拖动的调节方式。
-class MultiPassPanel extends StatelessWidget {
-  const MultiPassPanel({super.key});
+/// 镦拔序列计算面板（单次/两墩两拔/三墩三拔共用）。
+/// 数字支持单击输入和长按后上下拖动调节。
+class SequencePanel extends StatelessWidget {
+  const SequencePanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
     final steps = p.sequenceSteps;
+
+    if (steps.isEmpty) {
+      return const Center(
+        child: Text(
+          '请输入毛坯参数后开始计算',
+          style: TextStyle(color: Colors.grey, fontSize: 13),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,7 +48,7 @@ class MultiPassPanel extends StatelessWidget {
         const SizedBox(height: 8),
         const Center(
           child: Text(
-            '长按数字约 0.7s 后上下滑动调节，松手结束',
+            '单击输入数字，长按约 0.7s 后上下滑动调节',
             style: TextStyle(fontSize: 11, color: Colors.grey),
           ),
         ),
@@ -103,7 +114,8 @@ class _StepCard extends StatelessWidget {
 
     final k = step.k;
     final kOk = k >= p.kWarningLow && k <= p.kWarningHigh;
-    final sideLabel = p.isSquare ? '边长' : '直径';
+    final isSq = p.sequenceStepIsSquare(index);
+    final sideLabel = isSq ? '边长' : '直径';
     final valid = p.sequenceStepRangeValid(index);
     final stepStep = p.sliderStep.toDouble();
 
@@ -136,9 +148,21 @@ class _StepCard extends StatelessWidget {
                   ),
                 ),
               ),
+              ShapeToggle(
+                isSquare: isSq,
+                onSelect: (t) {
+                  HapticFeedback.lightImpact();
+                  p.setSequenceStepShape(index, t);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
               if (!kOk) ...[
                 Icon(Icons.warning_amber_rounded, size: 14, color: cs.error),
-                const SizedBox(width: 2),
+                const SizedBox(width: 3),
               ],
               Text(
                 'K=${k.toStringAsFixed(2)}',
