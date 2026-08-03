@@ -22,7 +22,8 @@ android {
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        // Android 版本名按要求固定为 26.1（不随 pubspec 的 1.0.0 变化）
+        versionName = "26.1"
     }
 
     buildTypes {
