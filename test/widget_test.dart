@@ -82,4 +82,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('直径'), findsOneWidget);
   });
+
+  testWidgets('alloy grade selection updates density and weight',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    // Base 600x600 mm, length 1000 mm, weight passive.
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    // Default grade 纯钛 (4.51): 600*600*1000*4.51e-6 = 1623.6 kg.
+    expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+
+    // Switch to TC4 (4.43) -> weight becomes 1594.8 kg.
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TC4 (Ti-6Al-4V)').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('4.43 g/cm³'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '1595'), findsOneWidget);
+  });
+
+  testWidgets('long press weight unit toggles kg/g display',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+
+    await tester.longPress(find.text('kg'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('g'), findsWidgets);
+    expect(find.widgetWithText(TextField, '1623600'), findsOneWidget);
+
+    // Toggle back to kg.
+    await tester.longPress(find.text('g').first);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+  });
 }

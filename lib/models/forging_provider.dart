@@ -6,6 +6,26 @@ enum ShapeType { square, round }
 
 enum ParamType { weight, side, length }
 
+enum WeightUnit { kg, g }
+
+/// 常见钛合金牌号及其典型密度 (g/cm³)。
+/// 密度可在设置页手动微调，手动修改后牌号显示为“自定义”。
+class AlloyGrade {
+  const AlloyGrade(this.name, this.density);
+
+  final String name;
+  final double density;
+}
+
+const List<AlloyGrade> kAlloyGrades = [
+  AlloyGrade('纯钛 (TA1/TA2/TA3)', 4.51),
+  AlloyGrade('TC4 (Ti-6Al-4V)', 4.43),
+  AlloyGrade('TC4ELI', 4.43),
+  AlloyGrade('TC11', 4.48),
+  AlloyGrade('TC17', 4.65),
+  AlloyGrade('TB6', 4.65),
+];
+
 class ForgingProvider extends ChangeNotifier {
   // === Base Material Parameters ===
   double _weight = 0.0;
@@ -43,6 +63,8 @@ class ForgingProvider extends ChangeNotifier {
   double _kWarningLow = 1.5;
   double _kWarningHigh = 2.5;
   double _density = 4.51;
+  String _alloyGradeName = kAlloyGrades.first.name;
+  WeightUnit _weightUnit = WeightUnit.kg;
   bool _settingsLoaded = false;
 
   static const double _targetK = 2.0;
@@ -72,6 +94,10 @@ class ForgingProvider extends ChangeNotifier {
   double get kWarningLow => _kWarningLow;
   double get kWarningHigh => _kWarningHigh;
   double get density => _density;
+  String get alloyGradeName => _alloyGradeName;
+  bool get isCustomGrade => _alloyGradeName == '自定义';
+  WeightUnit get weightUnit => _weightUnit;
+  String get weightUnitLabel => _weightUnit == WeightUnit.g ? 'g' : 'kg';
   bool get settingsLoaded => _settingsLoaded;
 
   // === Computed ===
@@ -199,6 +225,15 @@ class ForgingProvider extends ChangeNotifier {
   double displayCard1SideOrDiameter() => _roundForDisplay(card1SideOrDiameter);
   double displayCard2SideOrDiameter() => _roundForDisplay(card2SideOrDiameter);
 
+  /// 按当前重量单位显示理论重量（g 或 kg）。
+  double displayWeightForUnit() => _weightUnit == WeightUnit.g
+      ? _roundForDisplay(_weight * 1000)
+      : displayWeight();
+
+  /// 把按当前单位输入的值转换为内部使用的 kg。
+  double weightInputToKg(double v) =>
+      _weightUnit == WeightUnit.g ? v / 1000 : v;
+
   double _roundForDisplay(double v) {
     if (_displayRounding <= 0) return v;
     return (v / _displayRounding).round() * _displayRounding.toDouble();
@@ -215,6 +250,24 @@ class ForgingProvider extends ChangeNotifier {
     _kWarningLow = prefs.getDouble('kWarningLow') ?? 1.5;
     _kWarningHigh = prefs.getDouble('kWarningHigh') ?? 2.5;
     _density = prefs.getDouble('density') ?? 4.51;
+    final savedGrade = prefs.getString('alloyGrade');
+    if (savedGrade != null) {
+      AlloyGrade? match;
+      for (final g in kAlloyGrades) {
+        if (g.name == savedGrade) {
+          match = g;
+          break;
+        }
+      }
+      if (match != null) {
+        _alloyGradeName = match.name;
+        _density = match.density;
+      } else {
+        _alloyGradeName = '自定义';
+      }
+    }
+    _weightUnit =
+        prefs.getString('weightUnit') == 'g' ? WeightUnit.g : WeightUnit.kg;
     _settingsLoaded = true;
     notifyListeners();
   }
@@ -275,9 +328,29 @@ class ForgingProvider extends ChangeNotifier {
   void setDensity(double v) {
     if (v <= 0) return;
     _density = v;
+    _alloyGradeName = '自定义';
     _saveSetting('density', v);
+    _saveSetting('alloyGrade', _alloyGradeName);
     _recalculatePassive();
     _recalculateCards();
+    notifyListeners();
+  }
+
+  void setAlloyGrade(AlloyGrade grade) {
+    if (_alloyGradeName == grade.name) return;
+    _alloyGradeName = grade.name;
+    _density = grade.density;
+    _saveSetting('alloyGrade', grade.name);
+    _saveSetting('density', grade.density);
+    _recalculatePassive();
+    _recalculateCards();
+    notifyListeners();
+  }
+
+  void toggleWeightUnit() {
+    _weightUnit =
+        _weightUnit == WeightUnit.kg ? WeightUnit.g : WeightUnit.kg;
+    _saveSetting('weightUnit', _weightUnit == WeightUnit.g ? 'g' : 'kg');
     notifyListeners();
   }
 
