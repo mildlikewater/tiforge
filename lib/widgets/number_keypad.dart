@@ -42,7 +42,7 @@ class NumberKeypad extends StatelessWidget {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          HapticFeedback.selectionClick();
                           onConfirm();
                         },
                         child: const Center(

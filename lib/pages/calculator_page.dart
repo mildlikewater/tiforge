@@ -35,7 +35,8 @@ class CalculatorPage extends StatelessWidget {
                   Text(
                     p.alloyGradeName,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize:
+                          Theme.of(context).textTheme.titleLarge?.fontSize ?? 22,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).colorScheme.onSurface,
                     ),

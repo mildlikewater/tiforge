@@ -150,9 +150,12 @@ class _StepCard extends StatelessWidget {
               ),
               ShapeToggle(
                 isSquare: isSq,
-                onSelect: (t) {
+                onToggle: () {
                   HapticFeedback.lightImpact();
-                  p.setSequenceStepShape(index, t);
+                  p.setSequenceStepShape(
+                    index,
+                    isSq ? ShapeType.round : ShapeType.square,
+                  );
                 },
               ),
             ],

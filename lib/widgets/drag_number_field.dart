@@ -113,75 +113,61 @@ class _DragNumberFieldState extends State<DragNumberField> {
             ),
             child: Stack(
               clipBehavior: Clip.none,
+              alignment: Alignment.center,
               children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    if (_editing)
-                      SizedBox(
-                        height: 28,
-                        child: TextField(
-                          controller: _editCtrl,
-                          readOnly: true,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: cs.primary,
-                          ),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                          ),
-                        ),
-                      )
-                    else
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          display,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: _armed ? cs.primary : cs.onSurface,
-                          ),
+                SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
-                  ],
-                ),
-                if (_editing)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _clearEdit,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
+                      const SizedBox(height: 2),
+                      if (_editing)
+                        SizedBox(
+                          height: 28,
+                          child: TextField(
+                            controller: _editCtrl,
+                            readOnly: true,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              color: cs.primary,
+                            ),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                              border: InputBorder.none,
+                            ),
+                          ),
+                        )
+                      else
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            display,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              color: _armed ? cs.primary : cs.onSurface,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.close,
-                          size: 13,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),
@@ -206,10 +192,11 @@ class _DragNumberFieldState extends State<DragNumberField> {
     final screenH = media.size.height;
     final keypadW = screenW * 0.5;
     final keypadH = screenH * 0.33;
-    final fieldTop = renderBox.localToGlobal(Offset.zero).dy;
+    final fieldPos = renderBox.localToGlobal(Offset.zero);
+    final fieldTop = fieldPos.dy;
     final fieldBottom = fieldTop + renderBox.size.height;
-    final fieldCenterX =
-        renderBox.localToGlobal(Offset.zero).dx + renderBox.size.width / 2;
+    final fieldRight = fieldPos.dx + renderBox.size.width;
+    final fieldCenterX = fieldPos.dx + renderBox.size.width / 2;
 
     // 键盘优先出现在字段下方；下方空间不足时放到上方，避免遮挡卡片。
     final double top;
@@ -221,6 +208,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
     final left = (fieldCenterX - keypadW / 2)
         .clamp(4.0, math.max(4, screenW - keypadW - 4))
         .toDouble();
+    final xLeft = (fieldRight - 24).clamp(4.0, screenW - 24).toDouble();
+    final xTop = math.max(4.0, fieldTop - 12);
 
     _editCtrl.text = widget.value.isFinite
         ? widget.value.toStringAsFixed(0)
@@ -231,15 +220,49 @@ class _DragNumberFieldState extends State<DragNumberField> {
     );
 
     _keypadEntry = OverlayEntry(
-      builder: (_) => Positioned(
-        left: left,
-        top: top,
-        width: keypadW,
-        height: keypadH,
-        child: NumberKeypad(
-          onDigit: _insertDigit,
-          onConfirm: _commitEdit,
-        ),
+      builder: (_) => Stack(
+        children: [
+          // 点击键盘外的页面元素即可收起键盘
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _cancelEdit,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          // 红圈叉号：清空文本框
+          Positioned(
+            left: xLeft,
+            top: xTop,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _clearEdit,
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: const BoxDecoration(
+                  color: Colors.red,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.close,
+                  size: 13,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: left,
+            top: top,
+            width: keypadW,
+            height: keypadH,
+            child: NumberKeypad(
+              onDigit: _insertDigit,
+              onConfirm: _commitEdit,
+            ),
+          ),
+        ],
       ),
     );
     overlay.insert(_keypadEntry!);
@@ -265,6 +288,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   void _clearEdit() {
+    HapticFeedback.selectionClick();
     _editCtrl.text = '';
     _editCtrl.selection = const TextSelection.collapsed(offset: 0);
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/main.dart';
@@ -82,12 +83,20 @@ void main() {
     expect(find.text('边长 mm'), findsOneWidget);
 
     // Sequence step shape toggle: step 2 (拔长) -> round.
-    final step2Circle = find.byIcon(Icons.circle_outlined).at(2);
+    final step2Circle = find.byIcon(Icons.circle_outlined).last;
     await tester.ensureVisible(step2Circle);
     await tester.pumpAndSettle();
     await tester.tap(step2Circle);
     await tester.pumpAndSettle();
     expect(find.text('直径'), findsOneWidget);
+
+    // 整块区域均可点击：点击方形侧同样可切回方形
+    final step2Square = find.byIcon(Icons.square_outlined).last;
+    await tester.ensureVisible(step2Square);
+    await tester.pumpAndSettle();
+    await tester.tap(step2Square);
+    await tester.pumpAndSettle();
+    expect(find.text('直径'), findsNothing);
   });
 
   testWidgets('alloy grade selection updates density and weight',
@@ -105,6 +114,8 @@ void main() {
 
     // 右上角显示当前牌号，点击弹出选择菜单
     expect(find.text('TA1'), findsOneWidget);
+    final gradeText = tester.widget<Text>(find.text('TA1'));
+    expect(gradeText.style?.fontSize, closeTo(22, 1));
     await tester.tap(find.text('TA1'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TC4').last);
@@ -120,7 +131,17 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('牌号'));
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    final gradeTile = find.text('牌号管理');
+    await tester.dragUntilVisible(
+      gradeTile,
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(gradeTile);
     await tester.pumpAndSettle();
 
     final addBtn = find.text('添加牌号');
@@ -264,6 +285,13 @@ void main() {
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
 
+    // 标签与数值在小框内居中
+    final boxRect = tester.getRect(sideField);
+    final valueRect = tester.getRect(
+      find.descendant(of: sideField, matching: find.text('849')),
+    );
+    expect((valueRect.center.dx - boxRect.center.dx).abs(), lessThan(3));
+
     await tester.tap(sideField);
     await tester.pumpAndSettle();
 
@@ -337,7 +365,7 @@ void main() {
     expect(find.byType(NumberKeypad), findsNothing);
   });
 
-  testWidgets('only one number keypad can be open at a time',
+  testWidgets('tapping outside the keypad dismisses it',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const TiForgeApp());
@@ -347,9 +375,6 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), '1000');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('三墩三拔'));
-    await tester.pumpAndSettle();
-
     final first = find.byType(DragNumberField).first;
     await tester.ensureVisible(first);
     await tester.pumpAndSettle();
@@ -357,18 +382,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NumberKeypad), findsOneWidget);
 
-    // 点击另一个数字框：前一个键盘关闭，只保留一个新键盘
-    final last = find.byType(DragNumberField).last;
-    await tester.ensureVisible(last);
-    await tester.pumpAndSettle();
-    await tester.tap(last);
+    // 点击键盘外的空白区域收起
+    final kp = tester.getRect(find.byType(NumberKeypad));
+    final outside = kp.top > 60
+        ? Offset(kp.center.dx, 10)
+        : Offset(kp.center.dx, 590);
+    await tester.tapAt(outside);
     await tester.pumpAndSettle();
 
-    expect(find.byType(NumberKeypad), findsOneWidget);
+    expect(find.byType(NumberKeypad), findsNothing);
     expect(
       find.descendant(of: first, matching: find.byType(TextField)),
       findsNothing,
-      reason: '前一个编辑会话应已关闭',
+      reason: '编辑会话应已结束',
+    );
+  });
+
+  testWidgets('keypad taps give crisp haptic feedback',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final haptics = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call);
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '600');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.pumpAndSettle();
+
+    final sideField = find.byType(DragNumberField).first;
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+
+    haptics.clear();
+    await tester.tap(
+      find.descendant(of: find.byType(NumberKeypad), matching: find.text('7')),
+    );
+    await tester.pump();
+
+    expect(haptics, isNotEmpty);
+    expect(
+      haptics.any(
+        (c) => c.arguments == 'HapticFeedbackType.selectionClick',
+      ),
+      isTrue,
     );
   });
 

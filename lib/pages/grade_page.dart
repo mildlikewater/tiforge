@@ -13,24 +13,12 @@ class GradePage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 0,
-        backgroundColor: cs.surface,
+        title: const Text('牌号管理'),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                '牌号管理',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: cs.primary,
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'models/forging_provider.dart';
 import 'pages/calculator_page.dart';
 import 'pages/settings_page.dart';
-import 'pages/grade_page.dart';
 
 void main() {
   runApp(const TiForgeApp());
@@ -62,11 +61,9 @@ class _AppShellState extends State<AppShell> {
             child: FadeTransition(opacity: animation, child: child),
           );
         },
-        child: switch (_currentIndex) {
-          0 => const CalculatorPage(key: ValueKey(0)),
-          1 => const SettingsPage(key: ValueKey(1)),
-          _ => const GradePage(key: ValueKey(2)),
-        },
+        child: _currentIndex == 0
+            ? const CalculatorPage(key: ValueKey(0))
+            : const SettingsPage(key: ValueKey(1)),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
@@ -87,11 +84,6 @@ class _AppShellState extends State<AppShell> {
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
             label: '设置',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.science_outlined),
-            selectedIcon: Icon(Icons.science),
-            label: '牌号',
           ),
         ],
       ),

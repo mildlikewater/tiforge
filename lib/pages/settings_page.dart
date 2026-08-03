@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../widgets/settings_widgets.dart';
+import 'grade_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -164,6 +165,21 @@ class _SettingsPageState extends State<SettingsPage> {
                       p.setDensity(d);
                     },
                   ),
+                ),
+              ),
+            ),
+
+            const Divider(height: 32),
+
+            // Section: Grade Management Entry
+            ListTile(
+              leading: const Icon(Icons.science_outlined),
+              title: const Text('牌号管理'),
+              subtitle: const Text('添加、编辑、删除牌号及密度'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const GradePage(),
                 ),
               ),
             ),
