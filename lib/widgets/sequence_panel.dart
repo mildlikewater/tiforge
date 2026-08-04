@@ -5,8 +5,11 @@ import '../models/forging_provider.dart';
 import 'drag_number_field.dart';
 import 'shape_toggle.dart';
 
-/// 镦拔序列计算面板（单次/两墩两拔/三墩三拔共用）。
-/// 数字支持单击输入和长按后上下拖动调节。
+/// 卡片允许输入的最小/最大值（仅用于保证数值为正，不限制实际使用范围）。
+const double _kMinValue = 0.01;
+const double _kMaxValue = 1e8;
+
+/// 镦拔序列计算面板：自由增删的串联计算卡片。
 class SequencePanel extends StatelessWidget {
   const SequencePanel({super.key});
 
@@ -15,7 +18,7 @@ class SequencePanel extends StatelessWidget {
     final p = context.watch<ForgingProvider>();
     final steps = p.sequenceSteps;
 
-    if (steps.isEmpty) {
+    if (!p.hasBaseValues) {
       return const Center(
         child: Text(
           '请输入毛坯参数后开始计算',
@@ -25,33 +28,25 @@ class SequencePanel extends StatelessWidget {
     }
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _BaseSummary(p),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cardW = (constraints.maxWidth - 12) / 2;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (var i = 0; i < steps.length; i++)
-                  SizedBox(
-                    width: cardW,
-                    child: _StepCard(index: i, step: steps[i]),
-                  ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        const Center(
-          child: Text(
-            '单击输入数字，长按约 0.7s 后上下滑动调节',
-            style: TextStyle(fontSize: 11, color: Colors.grey),
+        for (var i = 0; i < steps.length; i++) ...[
+          _StepCard(index: i, step: steps[i]),
+          const SizedBox(height: 10),
+        ],
+        if (steps.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Center(
+              child: Text(
+                '点击下方加号新增一步',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ),
           ),
-        ),
+        _AddButton(onPressed: p.addSequenceStep),
       ],
     );
   }
@@ -111,103 +106,132 @@ class _StepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
     final cs = Theme.of(context).colorScheme;
-
-    final k = step.k;
-    final kOk = k >= p.kWarningLow && k <= p.kWarningHigh;
     final isSq = p.sequenceStepIsSquare(index);
     final sideLabel = isSq ? '边长' : '直径';
-    final valid = p.sequenceStepRangeValid(index);
+    final label = p.sequenceStepLabel(index);
+    final k = p.sequenceStepK(index);
     final stepStep = p.sliderStep.toDouble();
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cs.outlineVariant.withAlpha(100), width: 1.3),
-        boxShadow: [
-          BoxShadow(
-            color: cs.shadow.withAlpha(16),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+    return Dismissible(
+      key: ValueKey(step.id),
+      direction: DismissDirection.horizontal,
+      onDismissed: (_) => p.removeSequenceStep(index),
+      background: _deleteBackground(cs, Alignment.centerLeft),
+      secondaryBackground: _deleteBackground(cs, Alignment.centerRight),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: cs.outlineVariant.withAlpha(100),
+            width: 1.3,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${index + 1} ${step.isUpsetting ? '镦粗' : '拔长'}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface,
-                  ),
+          boxShadow: [
+            BoxShadow(
+              color: cs.shadow.withAlpha(16),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 30,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: label == '-' ? cs.outline : cs.onSurface,
                 ),
               ),
-              ShapeToggle(
-                isSquare: isSq,
-                onToggle: () {
-                  HapticFeedback.lightImpact();
-                  p.setSequenceStepShape(
-                    index,
-                    isSq ? ShapeType.round : ShapeType.square,
-                  );
-                },
+            ),
+            const SizedBox(width: 6),
+            ShapeToggle(
+              isSquare: isSq,
+              onToggle: () {
+                HapticFeedback.lightImpact();
+                p.setSequenceStepShape(
+                  index,
+                  isSq ? ShapeType.round : ShapeType.square,
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: DragNumberField(
+                label: sideLabel,
+                value: p.sequenceStepSide(index),
+                min: _kMinValue,
+                max: _kMaxValue,
+                unit: 'mm',
+                step: stepStep,
+                onChanged: (v) => p.setSequenceStepSide(index, v),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              if (!kOk) ...[
-                Icon(Icons.warning_amber_rounded, size: 14, color: cs.error),
-                const SizedBox(width: 3),
-              ],
-              Text(
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: DragNumberField(
+                label: '长度',
+                value: step.length,
+                min: _kMinValue,
+                max: _kMaxValue,
+                unit: 'mm',
+                step: stepStep,
+                onChanged: (v) => p.setSequenceStepLength(index, v),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 52,
+              child: Text(
                 'K=${k.toStringAsFixed(2)}',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: kOk ? cs.onSurfaceVariant : cs.error,
+                  color: cs.onSurfaceVariant,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: DragNumberField(
-                  label: sideLabel,
-                  value: p.sequenceStepSide(index),
-                  min: p.sequenceStepSideMin(index),
-                  max: p.sequenceStepSideMax(index),
-                  unit: 'mm',
-                  step: stepStep,
-                  enabled: valid,
-                  onChanged: (v) => p.setSequenceStepSide(index, v),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DragNumberField(
-                  label: '长度',
-                  value: step.length,
-                  min: p.sequenceStepLengthMin(index),
-                  max: p.sequenceStepLengthMax(index),
-                  unit: 'mm',
-                  step: stepStep,
-                  enabled: valid,
-                  onChanged: (v) => p.setSequenceStepLength(index, v),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _deleteBackground(ColorScheme cs, Alignment alignment) {
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: cs.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
+    );
+  }
+}
+
+class _AddButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _AddButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.tonalIcon(
+      onPressed: onPressed,
+      icon: const Icon(Icons.add),
+      label: const Text('新增一步'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }

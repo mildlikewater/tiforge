@@ -86,10 +86,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withAlpha(64),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: cs.outlineVariant.withAlpha(128),
-          width: 1.5,
-        ),
+        border: Border.all(color: cs.outlineVariant.withAlpha(128), width: 1.5),
       ),
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -101,9 +98,13 @@ class _MatrixPanelState extends State<MatrixPanel> {
               const SizedBox(width: 10),
               Expanded(
                 child: _buildParamCell(
-                  p, ParamType.side,
-                  p.isSquare ? '边长' : '直径', 'mm',
-                  _sideCtrl, _sideFocus, cs,
+                  p,
+                  ParamType.side,
+                  p.isSquare ? '边长' : '直径',
+                  'mm',
+                  _sideCtrl,
+                  _sideFocus,
+                  cs,
                 ),
               ),
             ],
@@ -113,15 +114,25 @@ class _MatrixPanelState extends State<MatrixPanel> {
             children: [
               Expanded(
                 child: _buildParamCell(
-                  p, ParamType.weight, '重量', p.weightUnitLabel,
-                  _weightCtrl, _weightFocus, cs,
+                  p,
+                  ParamType.weight,
+                  '重量',
+                  p.weightUnitLabel,
+                  _weightCtrl,
+                  _weightFocus,
+                  cs,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _buildParamCell(
-                  p, ParamType.length, '长度', 'mm',
-                  _lengthCtrl, _lengthFocus, cs,
+                  p,
+                  ParamType.length,
+                  '长度',
+                  'mm',
+                  _lengthCtrl,
+                  _lengthFocus,
+                  cs,
                 ),
               ),
             ],
@@ -138,6 +149,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         HapticFeedback.lightImpact();
+        FocusManager.instance.primaryFocus?.unfocus();
         p.setShapeType(isSq ? ShapeType.round : ShapeType.square);
       },
       child: Container(
@@ -229,14 +241,19 @@ class _MatrixPanelState extends State<MatrixPanel> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(label,
-                        style: TextStyle(
-                            fontSize: 11, color: cs.onSurfaceVariant)),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(width: 3),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onLongPress: () {
                         HapticFeedback.mediumImpact();
+                        FocusManager.instance.primaryFocus?.unfocus();
                         p.toggleWeightUnit();
                       },
                       child: Container(
@@ -272,15 +289,22 @@ class _MatrixPanelState extends State<MatrixPanel> {
                   ],
                 )
               else
-                Text('$label $unit',
-                    style:
-                        TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                Text(
+                  '$label $unit',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
               const SizedBox(height: 1),
               TextField(
                 controller: ctrl,
                 focusNode: focus,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: cs.onSurface),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
                 decoration: const InputDecoration(
                   isDense: true,
                   contentPadding: EdgeInsets.zero,
@@ -312,7 +336,10 @@ class _MatrixPanelState extends State<MatrixPanel> {
               child: Container(
                 width: 7,
                 height: 7,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: cs.primary),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: cs.primary,
+                ),
               ),
             ),
         ],

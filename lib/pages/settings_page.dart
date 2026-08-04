@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../widgets/settings_widgets.dart';
@@ -62,173 +63,164 @@ class _SettingsPageState extends State<SettingsPage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    return Scaffold(
-      appBar: AppBar(toolbarHeight: 0, backgroundColor: cs.surface),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          children: [
-            // Section: Slider Step
-            _sectionHeader('滑动调节步长 (mm)', cs),
-            SegmentedToggle<int>(
-              value: p.sliderStep,
-              options: const [1, 2, 5, 10],
-              labelFormatter: (v) => '$v',
-              onChanged: (v) => p.setSliderStep(v),
-            ),
-
-            const Divider(height: 32),
-
-            // Section: Side/Diameter Bounds
-            _sectionHeader('边长/直径限制', cs),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('自动计算范围'),
-              subtitle: const Text('根据毛坯尺寸自动推算，可手动覆盖'),
-              value: p.autoBounds,
-              onChanged: (v) => p.setAutoBounds(v),
-            ),
-            _buildRangeSetting(
-              context,
-              lowLabel: '最小值',
-              highLabel: '最大值',
-              lowValue: p.minSideOrDiameter,
-              highValue: p.maxSideOrDiameter,
-              unit: 'mm',
-              decimals: 0,
-              lowValidator: (v) => v > 0 && v < p.maxSideOrDiameter,
-              highValidator: (v) => v > p.minSideOrDiameter,
-              onLowChanged: (v) => p.setMinSideOrDiameter(v),
-              onHighChanged: (v) => p.setMaxSideOrDiameter(v),
-            ),
-
-            const Divider(height: 32),
-
-            // Section: Display Rounding
-            _sectionHeader('取整规则', cs),
-            SegmentedToggle<int>(
-              value: p.displayRounding,
-              options: const [1, 5, 10],
-              labelFormatter: (v) => '$v',
-              onChanged: (v) => p.setDisplayRounding(v),
-            ),
-
-            const Divider(height: 32),
-
-            // Section: K Warning Thresholds
-            _sectionHeader('K 值警告阈值', cs),
-            _buildRangeSetting(
-              context,
-              lowLabel: '下限',
-              highLabel: '上限',
-              lowValue: p.kWarningLow,
-              highValue: p.kWarningHigh,
-              unit: '',
-              decimals: 2,
-              lowValidator: (v) => v > 0 && v < p.kWarningHigh,
-              highValidator: (v) => v > p.kWarningLow,
-              onLowChanged: (v) => p.setKWarningLow(v),
-              onHighChanged: (v) => p.setKWarningHigh(v),
-            ),
-
-            const Divider(height: 32),
-
-            // Section: Density
-            _sectionHeader('密度调整', cs),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 120,
-                  child: TextField(
-                    controller: _densityCtrl,
-                    focusNode: _densityFocus,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: TextStyle(
-                      color: _densityError ? Colors.orange : cs.onSurface,
-                    ),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      suffixText: 'g/cm³',
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (v) {
-                      final d = double.tryParse(v);
-                      if (d == null || d <= 0 || d >= 20) {
-                        setState(() => _densityError = v.isNotEmpty);
-                        return;
-                      }
-                      setState(() => _densityError = false);
-                      p.setDensity(d);
-                    },
-                  ),
-                ),
-              ),
-            ),
-
-            const Divider(height: 32),
-
-            // Section: Grade Management Entry
-            ListTile(
-              leading: const Icon(Icons.science_outlined),
-              title: const Text('牌号管理'),
-              subtitle: const Text('添加、编辑、删除牌号及密度'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const GradePage(),
-                ),
-              ),
-            ),
-
-            const Divider(height: 32),
-
-            // About
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('关于 TiForge'),
-              subtitle: const Text('钛合金锻造镦拔计算器'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showAboutDialog(
-                context: context,
-                applicationIcon: const FlutterLogo(size: 50),
-                applicationName: 'TiForge',
-                applicationVersion: '1.0.0',
-                applicationLegalese: '© 2026 TiForge',
-                children: [
-                  const SizedBox(height: 12),
-                  const Text('钛合金锻造镦拔计算器\n感谢使用', style: TextStyle(height: 1.5)),
-                  const Divider(height: 24),
-                  const Row(
-                    children: [
-                      Icon(Icons.person, size: 18, color: Colors.grey),
-                      SizedBox(width: 8),
-                      Text(
-                        '软件作者：',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Text('jiayu'),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Row(
-                    children: [
-                      Icon(Icons.email, size: 18, color: Colors.grey),
-                      SizedBox(width: 8),
-                      Text(
-                        '联系方式：',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Text('vme50@tiforge.kfc'),
-                    ],
-                  ),
+    // 点击页面空白处时取消输入焦点。
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        appBar: AppBar(toolbarHeight: 0, backgroundColor: cs.surface),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            children: [
+              // Section: Theme Mode
+              _sectionHeader('主题模式', cs),
+              SegmentedToggle<ThemeModeSetting>(
+                value: p.themeModeSetting,
+                options: const [
+                  ThemeModeSetting.light,
+                  ThemeModeSetting.dark,
+                  ThemeModeSetting.system,
                 ],
+                labelFormatter: (m) => switch (m) {
+                  ThemeModeSetting.light => '浅色',
+                  ThemeModeSetting.dark => '深色',
+                  ThemeModeSetting.system => '跟随系统',
+                },
+                onChanged: (v) => p.setThemeModeSetting(v),
               ),
-            ),
-          ],
+
+              const Divider(height: 32),
+
+              // Section: Theme Color
+              _sectionHeader('主题色', cs),
+              _ThemeColorPicker(
+                selected: p.themeColorName,
+                onChanged: (name) => p.setThemeColor(name),
+              ),
+
+              const Divider(height: 32),
+
+              // Section: Slider Step
+              _sectionHeader('滑动调节步长 (mm)', cs),
+              SegmentedToggle<int>(
+                value: p.sliderStep,
+                options: const [1, 2, 5, 10],
+                labelFormatter: (v) => '$v',
+                onChanged: (v) => p.setSliderStep(v),
+              ),
+
+              const Divider(height: 32),
+
+              // Section: Display Rounding
+              _sectionHeader('取整规则', cs),
+              SegmentedToggle<int>(
+                value: p.displayRounding,
+                options: const [1, 5, 10],
+                labelFormatter: (v) => '$v',
+                onChanged: (v) => p.setDisplayRounding(v),
+              ),
+
+              const Divider(height: 32),
+
+              // Section: Density
+              _sectionHeader('密度调整', cs),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 120,
+                    child: TextField(
+                      controller: _densityCtrl,
+                      focusNode: _densityFocus,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: TextStyle(
+                        color: _densityError ? Colors.orange : cs.onSurface,
+                      ),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        suffixText: 'g/cm³',
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (v) {
+                        final d = double.tryParse(v);
+                        if (d == null || d <= 0 || d >= 20) {
+                          setState(() => _densityError = v.isNotEmpty);
+                          return;
+                        }
+                        setState(() => _densityError = false);
+                        p.setDensity(d);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+
+              const Divider(height: 32),
+
+              // Section: Grade Management Entry
+              ListTile(
+                leading: const Icon(Icons.science_outlined),
+                title: const Text('牌号管理'),
+                subtitle: const Text('添加、编辑、删除牌号及密度'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const GradePage()),
+                ),
+              ),
+
+              const Divider(height: 32),
+
+              // About
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('关于 TiForge'),
+                subtitle: const Text('钛合金锻造镦拔计算器'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showAboutDialog(
+                  context: context,
+                  applicationIcon: const FlutterLogo(size: 50),
+                  applicationName: 'TiForge',
+                  applicationVersion: '1.0.0',
+                  applicationLegalese: '© 2026 TiForge',
+                  children: [
+                    const SizedBox(height: 12),
+                    const Text(
+                      '钛合金锻造镦拔计算器\n感谢使用',
+                      style: TextStyle(height: 1.5),
+                    ),
+                    const Divider(height: 24),
+                    const Row(
+                      children: [
+                        Icon(Icons.person, size: 18, color: Colors.grey),
+                        SizedBox(width: 8),
+                        Text(
+                          '软件作者：',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text('jiayu'),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Row(
+                      children: [
+                        Icon(Icons.email, size: 18, color: Colors.grey),
+                        SizedBox(width: 8),
+                        Text(
+                          '联系方式：',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text('vme50@tiforge.kfc'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -247,49 +239,64 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+}
 
-  Widget _buildRangeSetting(
-    BuildContext context, {
-    required String lowLabel,
-    required String highLabel,
-    required double lowValue,
-    required double highValue,
-    required String unit,
-    required int decimals,
-    required bool Function(double) lowValidator,
-    required bool Function(double) highValidator,
-    required ValueChanged<double> onLowChanged,
-    required ValueChanged<double> onHighChanged,
-  }) {
+class _ThemeColorPicker extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  const _ThemeColorPicker({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 14,
         children: [
-          Expanded(
-            child: NumberInputWidget(
-              label: lowLabel,
-              value: lowValue,
-              unit: unit,
-              decimals: decimals,
-              cs: cs,
-              isValid: lowValidator,
-              onChanged: onLowChanged,
+          for (final o in kThemeColorOptions)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.lightImpact();
+                onChanged(o.name);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: o.seed,
+                      shape: BoxShape.circle,
+                      border: selected == o.name
+                          ? Border.all(color: cs.onSurface, width: 2.5)
+                          : null,
+                    ),
+                    child: selected == o.name
+                        ? const Icon(Icons.check, size: 18, color: Colors.white)
+                        : null,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    o.name,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: selected == o.name
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: selected == o.name
+                          ? cs.primary
+                          : cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: NumberInputWidget(
-              label: highLabel,
-              value: highValue,
-              unit: unit,
-              decimals: decimals,
-              cs: cs,
-              isValid: highValidator,
-              onChanged: onHighChanged,
-            ),
-          ),
         ],
       ),
     );

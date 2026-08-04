@@ -16,16 +16,38 @@ class TiForgeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => ForgingProvider()..loadSettings(),
-      child: MaterialApp(
-        title: 'TiForge',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorSchemeSeed: Colors.blue[800],
-          useMaterial3: true,
-          brightness: Brightness.light,
-        ),
-        home: const AppShell(),
+      child: const _AppView(),
+    );
+  }
+}
+
+class _AppView extends StatelessWidget {
+  const _AppView();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<ForgingProvider>();
+    final seed = p.themeColorOption.seed;
+
+    return MaterialApp(
+      title: 'TiForge',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorSchemeSeed: seed,
+        useMaterial3: true,
+        brightness: Brightness.light,
       ),
+      darkTheme: ThemeData(
+        colorSchemeSeed: seed,
+        useMaterial3: true,
+        brightness: Brightness.dark,
+      ),
+      themeMode: switch (p.themeModeSetting) {
+        ThemeModeSetting.light => ThemeMode.light,
+        ThemeModeSetting.dark => ThemeMode.dark,
+        ThemeModeSetting.system => ThemeMode.system,
+      },
+      home: const AppShell(),
     );
   }
 }
@@ -69,6 +91,7 @@ class _AppShellState extends State<AppShell> {
         selectedIndex: _currentIndex,
         onDestinationSelected: (i) {
           HapticFeedback.selectionClick();
+          FocusManager.instance.primaryFocus?.unfocus();
           setState(() {
             _previousIndex = _currentIndex;
             _currentIndex = i;
