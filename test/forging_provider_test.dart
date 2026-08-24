@@ -46,7 +46,7 @@ void main() {
       expect(s0.area, closeTo(p.baseArea, 1e-9));
       expect(s0.length, closeTo(p.volume / s0.area, 1e-9));
       expect(p.sequenceStepLabel(0), '-');
-      expect(p.sequenceStepK(0), 1);
+      expect(p.sequenceStepDeformation(0), 0);
 
       p.addSequenceStep();
       expect(p.sequenceStepCount, 2);
@@ -54,7 +54,7 @@ void main() {
       expect(p.sequenceStepLabel(1), '-');
     });
 
-    test('修改边长自动判断镦/拔并计算K值', () {
+    test('修改边长自动判断镦/拔并计算变形量', () {
       final p = ForgingProvider();
       p.setSideOrDiameter(600);
       p.setLength(1000);
@@ -62,11 +62,17 @@ void main() {
 
       p.setSequenceStepSide(0, 700); // 面积变大 → 镦
       expect(p.sequenceStepLabel(0), '镦');
-      expect(p.sequenceStepK(0), closeTo(490000 / 360000, 1e-9));
+      expect(
+        p.sequenceStepDeformation(0),
+        closeTo((360000 - 490000) / 360000, 1e-9),
+      );
 
       p.setSequenceStepSide(0, 500); // 面积变小 → 拔
       expect(p.sequenceStepLabel(0), '拔');
-      expect(p.sequenceStepK(0), closeTo(360000 / 250000, 1e-9));
+      expect(
+        p.sequenceStepDeformation(0),
+        closeTo((360000 - 250000) / 360000, 1e-9),
+      );
     });
 
     test('后续卡片按原有面积比例级联', () {
@@ -134,6 +140,34 @@ void main() {
       expect(p.sequenceSteps[0].length.isFinite, isTrue);
     });
 
+    test('顶部输入保持原值，卡片按取整规则取整', () {
+      final p = ForgingProvider();
+      p.setDisplayRounding(5);
+      p.setSideOrDiameter(607);
+      p.setLength(1003);
+      expect(p.sideOrDiameter, 607);
+      expect(p.displaySideOrDiameter(), 607);
+      expect(p.length, 1003);
+      expect(p.displayLength(), 1003);
+
+      p.addSequenceStep();
+      expect(p.sequenceStepSide(0), 605); // 卡片边长 607 → 605
+      expect(p.sequenceStepLength(0), 1005); // 卡片长度 1003 → 1005
+    });
+
+    test('卡片编辑输入按取整规则取整', () {
+      final p = ForgingProvider();
+      p.setDisplayRounding(5);
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+
+      p.setSequenceStepSide(0, 607);
+      expect(p.sequenceStepSide(0), 605);
+      p.setSequenceStepLength(0, 1003);
+      expect(p.sequenceStepLength(0), 1005);
+    });
+
     test('删除卡片后可删到 0 张', () {
       final p = ForgingProvider();
       p.setSideOrDiameter(600);
@@ -161,7 +195,10 @@ void main() {
       p.removeSequenceStep(0);
       expect(p.sequenceStepCount, 1);
       expect(p.sequenceStepLabel(0), '拔');
-      expect(p.sequenceStepK(0), closeTo(360000 / 250000, 1e-9));
+      expect(
+        p.sequenceStepDeformation(0),
+        closeTo((360000 - 250000) / 360000, 1e-9),
+      );
     });
 
     test('方/圆切换保持面积不变', () {

@@ -184,7 +184,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   context: context,
                   applicationIcon: const FlutterLogo(size: 50),
                   applicationName: 'TiForge',
-                  applicationVersion: '1.0.0',
+                  applicationVersion: '26.3.0',
                   applicationLegalese: '© 2026 TiForge',
                   children: [
                     const SizedBox(height: 12),

@@ -2,80 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import 'drag_number_field.dart';
 
-class MatrixPanel extends StatefulWidget {
+/// 毛坯输入允许的最小/最大值（仅用于保证数值为正）。
+const double _kMinValue = 0.01;
+const double _kMaxValue = 1e8;
+
+/// 毛坯参数 2×2 面板：单击数字弹出自带小键盘输入，不支持长按拖动。
+class MatrixPanel extends StatelessWidget {
   const MatrixPanel({super.key});
-
-  @override
-  State<MatrixPanel> createState() => _MatrixPanelState();
-}
-
-class _MatrixPanelState extends State<MatrixPanel> {
-  final _weightCtrl = TextEditingController();
-  final _sideCtrl = TextEditingController();
-  final _lengthCtrl = TextEditingController();
-
-  final _weightFocus = FocusNode();
-  final _sideFocus = FocusNode();
-  final _lengthFocus = FocusNode();
-
-  bool _syncing = false;
-  late final ForgingProvider _provider;
-
-  @override
-  void initState() {
-    super.initState();
-    _provider = context.read<ForgingProvider>();
-    _provider.addListener(_onProviderChange);
-    _syncControllers(_provider);
-
-    _weightFocus.addListener(_syncAfterFocusChange);
-    _sideFocus.addListener(_syncAfterFocusChange);
-    _lengthFocus.addListener(_syncAfterFocusChange);
-  }
-
-  @override
-  void dispose() {
-    _provider.removeListener(_onProviderChange);
-
-    _weightCtrl.dispose();
-    _sideCtrl.dispose();
-    _lengthCtrl.dispose();
-    _weightFocus.dispose();
-    _sideFocus.dispose();
-    _lengthFocus.dispose();
-    super.dispose();
-  }
-
-  void _onProviderChange() {
-    if (!mounted) return;
-    _syncControllers(_provider);
-    setState(() {});
-  }
-
-  void _syncAfterFocusChange() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncControllers(_provider);
-    });
-  }
-
-  void _syncControllers(ForgingProvider p) {
-    _syncing = true;
-    if (!_weightFocus.hasFocus) {
-      final w = p.displayWeightForUnit();
-      _weightCtrl.text = w > 0 ? formatWeightText(w) : '';
-    }
-    if (!_sideFocus.hasFocus) {
-      final v = p.displaySideOrDiameter();
-      _sideCtrl.text = v > 0 ? v.toStringAsFixed(0) : '';
-    }
-    if (!_lengthFocus.hasFocus) {
-      final v = p.displayLength();
-      _lengthCtrl.text = v > 0 ? v.toStringAsFixed(0) : '';
-    }
-    _syncing = false;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,13 +33,11 @@ class _MatrixPanelState extends State<MatrixPanel> {
               const SizedBox(width: 10),
               Expanded(
                 child: _buildParamCell(
-                  p,
-                  ParamType.side,
-                  p.isSquare ? '边长' : '直径',
-                  'mm',
-                  _sideCtrl,
-                  _sideFocus,
-                  cs,
+                  label: p.isSquare ? '边长 mm' : '直径 mm',
+                  value: p.displaySideOrDiameter(),
+                  active: p.isParamActive(ParamType.side),
+                  onChanged: (v) => p.setSideOrDiameter(v),
+                  cs: cs,
                 ),
               ),
             ],
@@ -114,30 +47,104 @@ class _MatrixPanelState extends State<MatrixPanel> {
             children: [
               Expanded(
                 child: _buildParamCell(
-                  p,
-                  ParamType.weight,
-                  '重量',
-                  p.weightUnitLabel,
-                  _weightCtrl,
-                  _weightFocus,
-                  cs,
+                  label: '重量',
+                  value: p.displayWeightForUnit(),
+                  active: p.isParamActive(ParamType.weight),
+                  suffix: _weightUnitChip(p, cs),
+                  formatValue: formatWeightText,
+                  onChanged: (v) => p.setWeight(p.weightInputToKg(v)),
+                  cs: cs,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _buildParamCell(
-                  p,
-                  ParamType.length,
-                  '长度',
-                  'mm',
-                  _lengthCtrl,
-                  _lengthFocus,
-                  cs,
+                  label: '长度 mm',
+                  value: p.displayLength(),
+                  active: p.isParamActive(ParamType.length),
+                  onChanged: (v) => p.setLength(v),
+                  cs: cs,
                 ),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildParamCell({
+    required String label,
+    required double value,
+    required bool active,
+    required ValueChanged<double> onChanged,
+    required ColorScheme cs,
+    Widget? suffix,
+    String Function(double)? formatValue,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        DragNumberField(
+          label: label,
+          labelSuffix: suffix,
+          value: value,
+          min: _kMinValue,
+          max: _kMaxValue,
+          unit: '',
+          step: 1,
+          enableDrag: false,
+          formatValue: formatValue,
+          onChanged: onChanged,
+        ),
+        if (active)
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: cs.primary,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _weightUnitChip(ForgingProvider p, ColorScheme cs) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // 吞掉单击，避免点到单位时误开输入键盘
+      onTap: () {},
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        FocusManager.instance.primaryFocus?.unfocus();
+        p.toggleWeightUnit();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+          color: cs.primaryContainer.withAlpha(160),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              p.weightUnitLabel,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: cs.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.swap_vert, size: 10, color: cs.onPrimaryContainer),
+          ],
+        ),
       ),
     );
   }
@@ -153,10 +160,10 @@ class _MatrixPanelState extends State<MatrixPanel> {
         p.setShapeType(isSq ? ShapeType.round : ShapeType.square);
       },
       child: Container(
-        height: 72,
+        height: 52,
         decoration: BoxDecoration(
           color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -173,10 +180,10 @@ class _MatrixPanelState extends State<MatrixPanel> {
                       : Alignment.centerRight,
                   child: Container(
                     width: halfW,
-                    height: 72,
+                    height: 52,
                     decoration: BoxDecoration(
                       color: cs.primary,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),
@@ -187,7 +194,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
                       child: Center(
                         child: Icon(
                           Icons.square_outlined,
-                          size: 28,
+                          size: 26,
                           color: isSq ? cs.onPrimary : cs.onSurfaceVariant,
                         ),
                       ),
@@ -197,7 +204,7 @@ class _MatrixPanelState extends State<MatrixPanel> {
                       child: Center(
                         child: Icon(
                           Icons.circle_outlined,
-                          size: 28,
+                          size: 26,
                           color: !isSq ? cs.onPrimary : cs.onSurfaceVariant,
                         ),
                       ),
@@ -208,141 +215,6 @@ class _MatrixPanelState extends State<MatrixPanel> {
             );
           },
         ),
-      ),
-    );
-  }
-
-  Widget _buildParamCell(
-    ForgingProvider p,
-    ParamType type,
-    String label,
-    String unit,
-    TextEditingController ctrl,
-    FocusNode focus,
-    ColorScheme cs,
-  ) {
-    final active = p.isParamActive(type);
-    final bgColor = active ? cs.surface : cs.primaryContainer;
-
-    return Container(
-      height: 72,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (type == ParamType.weight)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onLongPress: () {
-                        HapticFeedback.mediumImpact();
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        p.toggleWeightUnit();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer.withAlpha(160),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              unit,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onPrimaryContainer,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.swap_vert,
-                              size: 10,
-                              color: cs.onPrimaryContainer,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Text(
-                  '$label $unit',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              const SizedBox(height: 1),
-              TextField(
-                controller: ctrl,
-                focusNode: focus,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
-                ),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                  border: InputBorder.none,
-                ),
-                onChanged: (v) {
-                  if (_syncing) return;
-                  final val = double.tryParse(v);
-                  if (val == null || val.isNaN || val.isInfinite) return;
-                  switch (type) {
-                    case ParamType.weight:
-                      p.setWeight(p.weightInputToKg(val));
-                      break;
-                    case ParamType.side:
-                      p.setSideOrDiameter(val);
-                      break;
-                    case ParamType.length:
-                      p.setLength(val);
-                      break;
-                  }
-                },
-              ),
-            ],
-          ),
-          if (active)
-            Positioned(
-              right: 2,
-              top: 4,
-              child: Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: cs.primary,
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

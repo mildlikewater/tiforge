@@ -21,9 +21,9 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        // Android 版本名按要求固定为 26.1.0（不随 pubspec 的 1.0.0 变化）
-        versionName = "26.1.0"
+        versionCode = 3
+        // Android 版本名按要求固定为 26.3.0（不随 pubspec 的 1.0.0 变化）
+        versionName = "26.3.0"
     }
 
     buildTypes {
@@ -31,6 +31,9 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // 启用 R8 代码压缩与资源收缩，减小安装包体积
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }

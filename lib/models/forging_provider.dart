@@ -171,15 +171,14 @@ class ForgingProvider extends ChangeNotifier {
     return isSquare ? side * side : math.pi * (side / 2) * (side / 2);
   }
 
-  // Display values (rounded per settings)
-  double displayWeight() => _roundForDisplay(_weight);
-  double displaySideOrDiameter() => _roundForDisplay(_sideOrDiameter);
-  double displayLength() => _roundForDisplay(_length);
+  // 顶部毛坯输入框显示原始值：用户可任意输入整数，不做取整
+  double displayWeight() => _weight;
+  double displaySideOrDiameter() => _sideOrDiameter;
+  double displayLength() => _length;
 
   /// 按当前重量单位显示理论重量（g 或 kg）。
-  double displayWeightForUnit() => _weightUnit == WeightUnit.g
-      ? _roundForDisplay(_weight * 1000)
-      : displayWeight();
+  double displayWeightForUnit() =>
+      _weightUnit == WeightUnit.g ? _weight * 1000 : _weight;
 
   /// 把按当前单位输入的值转换为内部使用的 kg。
   double weightInputToKg(double v) =>
@@ -504,21 +503,25 @@ class ForgingProvider extends ChangeNotifier {
 
   double sequenceStepSide(int index) {
     if (index < 0 || index >= _seqSteps.length) return 0;
-    return _areaToSide(_seqSteps[index].area, sequenceStepIsSquare(index));
+    return _roundForDisplay(
+      _areaToSide(_seqSteps[index].area, sequenceStepIsSquare(index)),
+    );
   }
 
+  /// 卡片长度按取整规则显示。
   double sequenceStepLength(int index) {
     if (index < 0 || index >= _seqSteps.length) return 0;
-    return _seqSteps[index].length;
+    return _roundForDisplay(_seqSteps[index].length);
   }
 
-  /// 当前卡片相对上一张（第一张相对毛坯）的 K 值，恒 ≥ 1，仅供展示。
-  double sequenceStepK(int index) {
-    if (index < 0 || index >= _seqSteps.length) return 1;
+  /// 该步变形量：截面积增减量 / 原截面积（原截面积 = 上一步，第一张为毛坯）。
+  /// 返回 (原截面积 - 当前截面积) / 原截面积，拔长为正、镦粗为负。
+  double sequenceStepDeformation(int index) {
+    if (index < 0 || index >= _seqSteps.length) return 0;
     final cur = _seqSteps[index].area;
     final prev = index == 0 ? baseArea : _seqSteps[index - 1].area;
-    if (cur <= 0 || prev <= 0) return 1;
-    return math.max(cur, prev) / math.min(cur, prev);
+    if (cur <= 0 || prev <= 0) return 0;
+    return (prev - cur) / prev;
   }
 
   /// 镦/拔自动判断：截面积变大 = 镦，变小 = 拔，完全相同 = “-”。
@@ -532,7 +535,7 @@ class ForgingProvider extends ChangeNotifier {
     return '-';
   }
 
-  /// 新增一张卡片，默认复制上一张（第一张复制毛坯），K=1、显示“-”。
+  /// 新增一张卡片，默认复制上一张（第一张复制毛坯），变形量为 0、显示“-”。
   void addSequenceStep() {
     if (!hasBaseValues) return;
     final last = _seqSteps.isEmpty ? null : _seqSteps.last;
@@ -566,9 +569,11 @@ class ForgingProvider extends ChangeNotifier {
   void setSequenceStepSide(int index, double sideOrDiam) {
     if (!hasBaseValues || index < 0 || index >= _seqSteps.length) return;
     if (!sideOrDiam.isFinite || sideOrDiam <= 0) return;
+    final rounded = _roundForDisplay(sideOrDiam);
+    if (rounded <= 0) return;
     final oldAreas = [for (final s in _seqSteps) s.area];
     final step = _seqSteps[index];
-    step.area = _sideToArea(sideOrDiam, step.isSquare);
+    step.area = _sideToArea(rounded, step.isSquare);
     step.length = volume / step.area;
     _applyPropagation(oldAreas, index);
     _saveSeqSteps();
@@ -578,10 +583,12 @@ class ForgingProvider extends ChangeNotifier {
   void setSequenceStepLength(int index, double len) {
     if (!hasBaseValues || index < 0 || index >= _seqSteps.length) return;
     if (!len.isFinite || len <= 0) return;
+    final rounded = _roundForDisplay(len);
+    if (rounded <= 0) return;
     final oldAreas = [for (final s in _seqSteps) s.area];
     final step = _seqSteps[index];
-    step.area = volume / len;
-    step.length = len;
+    step.area = volume / rounded;
+    step.length = rounded;
     _applyPropagation(oldAreas, index);
     _saveSeqSteps();
     notifyListeners();

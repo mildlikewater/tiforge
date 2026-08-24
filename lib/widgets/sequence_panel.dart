@@ -109,7 +109,7 @@ class _StepCard extends StatelessWidget {
     final isSq = p.sequenceStepIsSquare(index);
     final sideLabel = isSq ? '边长' : '直径';
     final label = p.sequenceStepLabel(index);
-    final k = p.sequenceStepK(index);
+    final deformation = p.sequenceStepDeformation(index);
     final stepStep = p.sliderStep.toDouble();
 
     return Dismissible(
@@ -188,9 +188,9 @@ class _StepCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             SizedBox(
-              width: 52,
+              width: 56,
               child: Text(
-                'K=${k.toStringAsFixed(2)}',
+                '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,

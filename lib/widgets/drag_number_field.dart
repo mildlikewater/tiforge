@@ -10,8 +10,10 @@ import 'number_keypad.dart';
 /// - 键盘宽度约为屏幕 1/2、高度约 1/3，位置动态调整，避免遮挡当前卡片
 ///   及其左右相邻卡片；
 /// - 长按拖动：前 24px 为安全区，超过后非线性加速，数值跳动带震动。
+/// - [enableDrag] 为 false 时仅保留单击小键盘输入，不注册长按拖动。
 class DragNumberField extends StatefulWidget {
   final String label;
+  final Widget? labelSuffix;
   final double value;
   final double min;
   final double max;
@@ -19,10 +21,13 @@ class DragNumberField extends StatefulWidget {
   final double step;
   final ValueChanged<double> onChanged;
   final bool enabled;
+  final bool enableDrag;
+  final String Function(double)? formatValue;
 
   const DragNumberField({
     super.key,
     required this.label,
+    this.labelSuffix,
     required this.value,
     required this.min,
     required this.max,
@@ -30,6 +35,8 @@ class DragNumberField extends StatefulWidget {
     required this.step,
     required this.onChanged,
     this.enabled = true,
+    this.enableDrag = true,
+    this.formatValue,
   });
 
   @override
@@ -74,7 +81,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final display = widget.value.isFinite ? widget.value.toStringAsFixed(0) : '--';
+    final display =
+        widget.formatValue?.call(widget.value) ??
+        (widget.value.isFinite ? widget.value.toStringAsFixed(0) : '--');
 
     return Opacity(
       opacity: _usable ? 1 : 0.45,
@@ -83,26 +92,34 @@ class _DragNumberFieldState extends State<DragNumberField> {
         onTap: (_usable && !_editing) ? _startEditing : null,
         child: RawGestureDetector(
           gestures: {
-            LongPressGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-              () => LongPressGestureRecognizer(
-                duration: const Duration(milliseconds: 700),
-              ),
-              (recognizer) {
-                recognizer
-                  ..onLongPressStart = (_usable && !_editing) ? _onStart : null
-                  ..onLongPressMoveUpdate = (_usable && !_editing) ? _onMove : null
-                  ..onLongPressEnd = _onEnd
-                  ..onLongPressCancel = _onCancel;
-              },
-            ),
+            if (widget.enableDrag)
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    LongPressGestureRecognizer
+                  >(
+                    () => LongPressGestureRecognizer(
+                      duration: const Duration(milliseconds: 700),
+                    ),
+                    (recognizer) {
+                      recognizer
+                        ..onLongPressStart = (_usable && !_editing)
+                            ? _onStart
+                            : null
+                        ..onLongPressMoveUpdate = (_usable && !_editing)
+                            ? _onMove
+                            : null
+                        ..onLongPressEnd = _onEnd
+                        ..onLongPressCancel = _onCancel;
+                    },
+                  ),
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest
-                  .withAlpha(_editing ? 220 : (_armed ? 220 : 120)),
+              color: cs.surfaceContainerHighest.withAlpha(
+                _editing ? 220 : (_armed ? 220 : 120),
+              ),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: _editing || _armed
@@ -122,15 +139,26 @@ class _DragNumberFieldState extends State<DragNumberField> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        widget.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: cs.onSurfaceVariant,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          if (widget.labelSuffix != null) ...[
+                            const SizedBox(width: 3),
+                            widget.labelSuffix!,
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       if (_editing)
@@ -244,11 +272,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
                   color: Colors.red,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.close,
-                  size: 13,
-                  color: Colors.white,
-                ),
+                child: const Icon(Icons.close, size: 13, color: Colors.white),
               ),
             ),
           ),
@@ -257,10 +281,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
             top: top,
             width: keypadW,
             height: keypadH,
-            child: NumberKeypad(
-              onDigit: _insertDigit,
-              onConfirm: _commitEdit,
-            ),
+            child: NumberKeypad(onDigit: _insertDigit, onConfirm: _commitEdit),
           ),
         ],
       ),

@@ -8,16 +8,11 @@ import 'package:tiforge/models/forging_provider.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
 
-Future<void> _enterBase(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField).at(0), '600');
-  await tester.enterText(find.byType(TextField).at(2), '1000');
-  await tester.pumpAndSettle();
-}
+Finder _matrixSideField() => find.widgetWithText(DragNumberField, '边长 mm');
 
-Future<void> _addCard(WidgetTester tester) async {
-  await tester.tap(find.text('新增一步'));
-  await tester.pumpAndSettle();
-}
+Finder _matrixLengthField() => find.widgetWithText(DragNumberField, '长度 mm');
+
+Finder _cardSideField() => find.widgetWithText(DragNumberField, '边长').first;
 
 Future<void> _typeOnKeypad(WidgetTester tester, String digits) async {
   for (final d in digits.split('')) {
@@ -32,6 +27,28 @@ Future<void> _typeOnKeypad(WidgetTester tester, String digits) async {
       matching: find.byIcon(Icons.check_rounded),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _editField(
+  WidgetTester tester,
+  Finder field,
+  String digits,
+) async {
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await _typeOnKeypad(tester, digits);
+}
+
+Future<void> _enterBase(WidgetTester tester) async {
+  await _editField(tester, _matrixSideField(), '600');
+  await _editField(tester, _matrixLengthField(), '1000');
+}
+
+Future<void> _addCard(WidgetTester tester) async {
+  await tester.tap(find.text('新增一步'));
   await tester.pumpAndSettle();
 }
 
@@ -61,10 +78,30 @@ void main() {
     await _addCard(tester);
 
     expect(find.text('-'), findsOneWidget);
-    expect(find.text('K=1.00'), findsOneWidget);
+    expect(find.text('变形 0%'), findsOneWidget);
     expect(find.text('600'), findsWidgets);
     expect(find.text('1000'), findsWidgets);
     expect(find.text('点击下方加号新增一步'), findsNothing);
+  });
+
+  testWidgets('matrix cells use custom keypad input', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    // 点击边长格子弹出自带小键盘
+    await tester.tap(_matrixSideField());
+    await tester.pumpAndSettle();
+    expect(find.byType(NumberKeypad), findsOneWidget);
+    await _typeOnKeypad(tester, '500');
+
+    await _editField(tester, _matrixLengthField(), '800');
+
+    expect(find.text('500'), findsOneWidget);
+    expect(find.text('800'), findsOneWidget);
+    expect(find.text('毛坯：边长 500 mm　长度 800 mm'), findsOneWidget);
   });
 
   testWidgets('card shape toggle switches side label', (
@@ -97,17 +134,17 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    final sideField = find.byType(DragNumberField).first;
+    final sideField = _cardSideField();
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
     await tester.tap(sideField);
     await tester.pumpAndSettle();
 
-    // 700²=490000 > 毛坯 360000 → 镦，K=490000/360000≈1.36
+    // 700²=490000 > 毛坯 360000 → 镦，变形量=(360000-490000)/360000≈-36%
     await _typeOnKeypad(tester, '700');
 
     expect(find.text('镦'), findsOneWidget);
-    expect(find.text('K=1.36'), findsOneWidget);
+    expect(find.text('变形 36%'), findsOneWidget);
     expect(find.text('735'), findsOneWidget); // 长度 3.6e8/490000
   });
 
@@ -124,7 +161,7 @@ void main() {
 
     expect(find.text('-'), findsNWidgets(3));
 
-    final sideField = find.byType(DragNumberField).first;
+    final sideField = _cardSideField();
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
     await tester.tap(sideField);
@@ -171,7 +208,7 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    final sideField = find.byType(DragNumberField).first;
+    final sideField = _cardSideField();
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
     expect(
@@ -211,21 +248,21 @@ void main() {
 
     await _enterBase(tester);
 
-    expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+    expect(find.text('1624'), findsOneWidget);
 
     await tester.longPress(find.text('kg'));
     await tester.pumpAndSettle();
 
     expect(find.text('g'), findsWidgets);
     // 超过 4 位按 3 位分组显示
-    expect(find.widgetWithText(TextField, '1 623 600'), findsOneWidget);
+    expect(find.text('1 623 600'), findsOneWidget);
 
     await tester.longPress(find.text('g').first);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+    expect(find.text('1624'), findsOneWidget);
   });
 
-  testWidgets('unit toggle switches immediately while weight field focused', (
+  testWidgets('unit toggle updates weight display immediately', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -233,47 +270,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await _enterBase(tester);
-
-    // 让重量输入框保持焦点，模拟"刚输入完就长按切换单位"的场景
-    final weightField = find.byType(TextField).at(1);
-    await tester.tap(weightField);
-    await tester.pump();
 
     await tester.longPress(find.text('kg'));
     await tester.pumpAndSettle();
 
     expect(find.text('g'), findsWidgets);
-    expect(
-      find.widgetWithText(TextField, '1 623 600'),
-      findsOneWidget,
-      reason: '重量框有焦点时切换单位也应立即刷新为克',
-    );
-  });
-
-  testWidgets('tapping outside the input card removes focus', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const TiForgeApp());
-    await tester.pumpAndSettle();
-
-    await _enterBase(tester);
-
-    final lengthField = find.byType(TextField).at(2);
-    bool lengthFocused() {
-      final editable = tester.widget<EditableText>(
-        find.descendant(of: lengthField, matching: find.byType(EditableText)),
-      );
-      return editable.focusNode.hasFocus;
-    }
-
-    expect(lengthFocused(), isTrue, reason: '输入后焦点应停留在输入框');
-
-    // 点击输入卡片之外的空白区域（AppBar 区域）
-    await tester.tapAt(const Offset(200, 20));
-    await tester.pump();
-
-    expect(lengthFocused(), isFalse, reason: '点击空白处后焦点应消失');
+    expect(find.text('1 623 600'), findsOneWidget, reason: '长按切换单位后重量应立即按克显示');
   });
 
   testWidgets('alloy grade selection updates density and weight', (
@@ -286,7 +288,7 @@ void main() {
     await _enterBase(tester);
 
     // 默认牌号 TA1 (4.51): 600*600*1000*4.51e-6 = 1623.6 kg
-    expect(find.widgetWithText(TextField, '1624'), findsOneWidget);
+    expect(find.text('1624'), findsOneWidget);
 
     expect(find.text('TA1'), findsOneWidget);
     final gradeText = tester.widget<Text>(find.text('TA1'));
@@ -297,7 +299,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('TC4'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '1595'), findsOneWidget);
+    expect(find.text('1595'), findsOneWidget);
   });
 
   testWidgets('grade page can add and delete grades', (
@@ -359,7 +361,7 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    final sideField = find.byType(DragNumberField).first;
+    final sideField = _cardSideField();
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
 
@@ -412,10 +414,7 @@ void main() {
     await _typeOnKeypad(tester, '700');
 
     expect(
-      find.descendant(
-        of: find.byType(DragNumberField).first,
-        matching: find.text('700'),
-      ),
+      find.descendant(of: _cardSideField(), matching: find.text('700')),
       findsOneWidget,
     );
     expect(find.byType(NumberKeypad), findsNothing);
@@ -430,7 +429,7 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    final first = find.byType(DragNumberField).first;
+    final first = _cardSideField();
     await tester.ensureVisible(first);
     await tester.pumpAndSettle();
     await tester.tap(first);
@@ -477,7 +476,7 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    final sideField = find.byType(DragNumberField).first;
+    final sideField = _cardSideField();
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
     await tester.tap(sideField);
@@ -505,7 +504,7 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    final sideField = find.byType(DragNumberField).first;
+    final sideField = _cardSideField();
     await tester.ensureVisible(sideField);
     await tester.pumpAndSettle();
 
@@ -526,10 +525,7 @@ void main() {
     await _typeOnKeypad(tester, '750');
 
     expect(
-      find.descendant(
-        of: find.byType(DragNumberField).first,
-        matching: find.text('750'),
-      ),
+      find.descendant(of: _cardSideField(), matching: find.text('750')),
       findsOneWidget,
     );
   });
