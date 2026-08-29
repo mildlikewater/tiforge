@@ -38,14 +38,16 @@ class CalculatorPage extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.bookmark_outline, size: 20),
+                      const Icon(Icons.arrow_back_ios_new, size: 20),
                       const SizedBox(width: kSpace4),
                       Text(
                         '计算方案',
                         style: TextStyle(
                           // 与右上角牌号文字保持一致（titleLarge）
                           fontSize:
-                              Theme.of(context).textTheme.titleLarge?.fontSize ??
+                              Theme.of(
+                                context,
+                              ).textTheme.titleLarge?.fontSize ??
                               22,
                           fontWeight: FontWeight.w600,
                           color: Theme.of(context).colorScheme.onSurface,
