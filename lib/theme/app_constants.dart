@@ -23,6 +23,11 @@ const double kRadius24 = 24;
 const double kMinInputValue = 0.01;
 const double kMaxInputValue = 1e8;
 
+/// 底部悬浮胶囊导航的净空（不含系统底部安全区，调用方需叠加
+/// MediaQuery.viewPadding.bottom）：内容滚动到底部时与屏幕底边的距离，
+/// 避免最后一个可操作元素被悬浮胶囊遮挡。
+const double kFloatingNavClearance = 88;
+
 /// “浅色表面容器 + 描边”的通用卡片样式。
 /// 用于矩阵面板、卡片、分段选择等需要轻微浮起感的容器。
 BoxDecoration surfaceBoxDecoration(

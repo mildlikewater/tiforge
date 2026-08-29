@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/main.dart';
 import 'package:tiforge/models/forging_provider.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
+import 'package:tiforge/widgets/floating_nav_bar.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
 
 Finder _matrixSideField() => find.widgetWithText(DragNumberField, '边长 mm');
@@ -57,6 +58,7 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
+    expect(find.byType(FloatingNavBar), findsOneWidget);
     expect(find.text('计算'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
   });
@@ -190,6 +192,48 @@ void main() {
       find.descendant(of: _cardSideField(), matching: find.text('700')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('deformation mode and aspect ratio settings apply to cards', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    // 方坯 150×150、长度 300，镦粗到边长 180
+    await _editField(tester, _matrixSideField(), '150');
+    await _editField(tester, _matrixLengthField(), '300');
+    await _addCard(tester);
+
+    final sideField = _cardSideField();
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '180');
+
+    // 默认：截面变化率 44%、等效直径 1.03
+    expect(find.text('变形 44%'), findsOneWidget);
+    expect(find.text('高径比 1.03'), findsOneWidget);
+
+    // 设置页切换为：锻造惯例 + 边长
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('锻造惯例'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('锻造惯例'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('边长'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('边长'));
+    await tester.pumpAndSettle();
+
+    // 回到计算页：锻造惯例 30.6%→31%，边长 208.33/180→1.16
+    await tester.tap(find.text('计算'));
+    await tester.pumpAndSettle();
+    expect(find.text('变形 31%'), findsOneWidget);
+    expect(find.text('高径比 1.16'), findsOneWidget);
   });
 
   testWidgets('editing a card cascades to following cards', (
@@ -588,7 +632,14 @@ void main() {
     expect(find.text('K 值警告阈值'), findsNothing);
     expect(find.text('边长/直径限制'), findsNothing);
 
-    final densityField = find.byType(TextField).first;
+    // 密度输入框在列表下方，先滚动到可见（ListView 懒加载）
+    final densityField = find.byType(TextField);
+    await tester.dragUntilVisible(
+      densityField,
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(densityField);
     await tester.pump();
 

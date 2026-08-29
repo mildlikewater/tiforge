@@ -8,6 +8,8 @@ class AppSettings {
   String themeColorName = kThemeColorOptions.first.name;
   int sliderStep = 5;
   int displayRounding = 1;
+  DeformationMode deformationMode = DeformationMode.areaChange;
+  AspectRatioMode aspectRatioMode = AspectRatioMode.equivalentDiameter;
   double density = 4.51;
   String alloyGradeName = kDefaultAlloyGrades.first.name;
   List<AlloyGrade> alloyGrades = List.of(kDefaultAlloyGrades);

@@ -290,6 +290,8 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'sliderStep': 10,
         'displayRounding': 5,
+        'deformationMode': 'forgingConvention',
+        'aspectRatioMode': 'sideLength',
         'density': 4.43,
         'alloyGrade': 'TC4',
         'weightUnit': 'g',
@@ -310,6 +312,8 @@ void main() {
 
       expect(p.sliderStep, 10);
       expect(p.displayRounding, 5);
+      expect(p.deformationMode, DeformationMode.forgingConvention);
+      expect(p.aspectRatioMode, AspectRatioMode.sideLength);
       expect(p.density, 4.43);
       expect(p.alloyGradeName, 'TC4');
       expect(p.weightUnit, WeightUnit.g);
@@ -442,6 +446,92 @@ void main() {
       expect(p.length, 1000);
       p.undo();
       expect(p.length, 0);
+    });
+  });
+
+  group('变形量计算方式设置', () {
+    test('默认截面变化率：镦粗显示面积变化率 44%', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(150);
+      p.setLength(300);
+      p.addSequenceStep();
+      p.setSequenceStepSide(0, 180);
+      // (22500 − 32400) / 22500 = −44%
+      expect(
+        p.sequenceStepDeformation(0),
+        closeTo((22500 - 32400) / 22500, 1e-9),
+      );
+    });
+
+    test('锻造惯例：镦粗按高度压缩率 30.6%', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(150);
+      p.setLength(300);
+      p.addSequenceStep();
+      p.setSequenceStepSide(0, 180);
+      p.setDeformationMode(DeformationMode.forgingConvention);
+      // 高度压缩率 = (300 − 208.33) / 300 ≈ 30.56%
+      final l = p.sequenceSteps[0].length;
+      expect(
+        p.sequenceStepDeformation(0).abs(),
+        closeTo((300 - l) / 300, 1e-6),
+      );
+      expect(
+        p.sequenceStepDeformation(0),
+        closeTo((22500 - 32400) / 32400, 1e-9),
+      );
+    });
+
+    test('锻造惯例：拔长保持截面收缩率不变', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      p.setSequenceStepSide(0, 500);
+      p.setDeformationMode(DeformationMode.forgingConvention);
+      expect(
+        p.sequenceStepDeformation(0),
+        closeTo((360000 - 250000) / 360000, 1e-9),
+      );
+    });
+  });
+
+  group('高径比分母设置', () {
+    test('默认等效直径', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(150);
+      p.setLength(300);
+      p.addSequenceStep();
+      p.setSequenceStepSide(0, 180);
+      final eqD = 2 * math.sqrt(32400 / math.pi);
+      expect(
+        p.sequenceStepAspectRatio(0),
+        closeTo(p.sequenceSteps[0].length / eqD, 1e-9),
+      );
+    });
+
+    test('方坯选边长时用长度÷边长', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(150);
+      p.setLength(300);
+      p.addSequenceStep();
+      p.setSequenceStepSide(0, 180);
+      p.setAspectRatioMode(AspectRatioMode.sideLength);
+      expect(
+        p.sequenceStepAspectRatio(0),
+        closeTo(p.sequenceSteps[0].length / 180, 1e-9),
+      );
+    });
+
+    test('圆柱不受分母设置影响', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(150);
+      p.setLength(300);
+      p.addSequenceStep();
+      p.setSequenceStepShape(0, ShapeType.round);
+      final byDiameter = p.sequenceStepAspectRatio(0);
+      p.setAspectRatioMode(AspectRatioMode.sideLength);
+      expect(p.sequenceStepAspectRatio(0), closeTo(byDiameter, 1e-9));
     });
   });
 }

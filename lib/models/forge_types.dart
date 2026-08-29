@@ -12,6 +12,26 @@ enum WeightUnit { kg, g }
 /// 主题模式：浅色 / 深色 / 跟随系统。
 enum ThemeModeSetting { light, dark, system }
 
+/// 变形量计算方式。
+enum DeformationMode {
+  /// 一律使用截面变化率：(原截面积 − 当前截面积) / 原截面积。
+  /// 镦粗（面积增大）与拔长（面积减小）口径相同，数值可能偏大。
+  areaChange,
+
+  /// 锻造惯例：镦粗按高度压缩率、拔长按截面收缩率。
+  /// 即 (原截面积 − 当前截面积) / max(原截面积, 当前截面积)。
+  forgingConvention,
+}
+
+/// 方坯高径比的分母选择（圆柱始终用直径）。
+enum AspectRatioMode {
+  /// 等效直径（与截面积相同的圆的直径）。
+  equivalentDiameter,
+
+  /// 方坯直接用边长（长度 ÷ 边长）。
+  sideLength,
+}
+
 /// 主题色选项。
 class ThemeColorOption {
   const ThemeColorOption(this.name, this.seed);

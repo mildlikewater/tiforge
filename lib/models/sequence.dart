@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'base_params.dart';
 import 'forge_types.dart';
 
@@ -40,12 +41,21 @@ class SequenceController {
 
   /// 该步变形量：截面积增减量 / 原截面积（原截面积 = 上一步，第一张为毛坯）。
   /// 返回 (原截面积 - 当前截面积) / 原截面积，拔长为正、镦粗为负。
-  double stepDeformation(int index) {
+  /// [mode] 为 [DeformationMode.forgingConvention] 时，镦粗改用高度压缩率。
+  double stepDeformation(int index, DeformationMode mode) {
     final s = stepAt(index);
     if (s == null) return 0;
     final prev = index == 0 ? base.baseArea : _steps[index - 1].area;
     if (s.area <= 0 || prev <= 0) return 0;
-    return (prev - s.area) / prev;
+    final diff = prev - s.area;
+    switch (mode) {
+      case DeformationMode.areaChange:
+        return diff / prev;
+      case DeformationMode.forgingConvention:
+        // 镦粗（面积增大）按高度压缩率 (A1−A0)/A1，拔长按截面收缩率 (A0−A1)/A0，
+        // 统一为 (A0−A1)/max(A0, A1)，符号语义保持不变。
+        return diff / math.max(prev, s.area);
+    }
   }
 
   /// 镦/拔自动判断：截面积变大 = 镦，变小 = 拔，完全相同 = “-”。
@@ -58,14 +68,23 @@ class SequenceController {
     return '-';
   }
 
-  /// 该步变形后的高径比：长度 / 截面等效直径。
-  /// 圆柱即长度/直径；方坯为长度/等效直径（同面积圆的直径）。
-  double stepAspectRatio(int index) {
+  /// 该步变形后的高径比：长度 / 参考直径。
+  /// 圆柱始终为长度/直径；方坯的分母按 [mode] 取等效直径或边长。
+  double stepAspectRatio(int index, AspectRatioMode mode) {
     final s = stepAt(index);
     if (s == null) return 0;
-    final eqD = BaseParams.equivalentDiameter(s.area);
-    if (eqD <= 0) return 0;
-    return s.length / eqD;
+    final double ref;
+    switch (mode) {
+      case AspectRatioMode.equivalentDiameter:
+        ref = BaseParams.equivalentDiameter(s.area);
+      case AspectRatioMode.sideLength:
+        // 圆柱的"边长"即直径（面积相同），方坯直接用边长。
+        ref = s.isSquare
+            ? math.sqrt(s.area)
+            : BaseParams.equivalentDiameter(s.area);
+    }
+    if (ref <= 0) return 0;
+    return s.length / ref;
   }
 
   /// 新增一张卡片，默认复制上一张（第一张复制毛坯），变形量为 0、显示“-”。

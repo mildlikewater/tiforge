@@ -114,6 +114,8 @@ class ForgingProvider extends ChangeNotifier {
 
   int get sliderStep => settings.sliderStep;
   int get displayRounding => settings.displayRounding;
+  DeformationMode get deformationMode => settings.deformationMode;
+  AspectRatioMode get aspectRatioMode => settings.aspectRatioMode;
   double get density => settings.density;
   ThemeModeSetting get themeModeSetting => settings.themeMode;
   String get themeColorName => settings.themeColorName;
@@ -158,6 +160,8 @@ class ForgingProvider extends ChangeNotifier {
     settings
       ..sliderStep = data.sliderStep
       ..displayRounding = data.displayRounding
+      ..deformationMode = data.deformationMode
+      ..aspectRatioMode = data.aspectRatioMode
       ..themeMode = data.themeMode
       ..themeColorName = data.themeColorName
       ..alloyGrades = List.of(data.alloyGrades)
@@ -182,6 +186,20 @@ class ForgingProvider extends ChangeNotifier {
 
   void setDisplayRounding(int v) {
     settings.displayRounding = v;
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  void setDeformationMode(DeformationMode mode) {
+    if (settings.deformationMode == mode) return;
+    settings.deformationMode = mode;
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  void setAspectRatioMode(AspectRatioMode mode) {
+    if (settings.aspectRatioMode == mode) return;
+    settings.aspectRatioMode = mode;
     storage.saveSettings(settings);
     notifyListeners();
   }
@@ -287,12 +305,14 @@ class ForgingProvider extends ChangeNotifier {
   double sequenceStepLength(int index) =>
       seq.stepLength(index, settings.displayRounding);
 
-  double sequenceStepDeformation(int index) => seq.stepDeformation(index);
+  double sequenceStepDeformation(int index) =>
+      seq.stepDeformation(index, settings.deformationMode);
 
   String sequenceStepLabel(int index) => seq.stepLabel(index);
 
-  /// 该步变形后的高径比：长度 / 截面等效直径（圆柱即直径）。
-  double sequenceStepAspectRatio(int index) => seq.stepAspectRatio(index);
+  /// 该步变形后的高径比：长度 / 参考直径（方坯分母见设置）。
+  double sequenceStepAspectRatio(int index) =>
+      seq.stepAspectRatio(index, settings.aspectRatioMode);
 
   void addSequenceStep() {
     if (!base.hasBaseValues) return;

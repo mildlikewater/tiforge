@@ -14,6 +14,8 @@ class StoredData {
     required this.shapeType,
     required this.sliderStep,
     required this.displayRounding,
+    required this.deformationMode,
+    required this.aspectRatioMode,
     required this.density,
     required this.alloyGradeName,
     required this.themeMode,
@@ -30,6 +32,8 @@ class StoredData {
   final ShapeType shapeType;
   final int sliderStep;
   final int displayRounding;
+  final DeformationMode deformationMode;
+  final AspectRatioMode aspectRatioMode;
   final double density;
   final String alloyGradeName;
   final ThemeModeSetting themeMode;
@@ -103,6 +107,14 @@ class SettingsStorage {
           ShapeType.square,
       sliderStep: prefs.getInt('sliderStep') ?? 5,
       displayRounding: prefs.getInt('displayRounding') ?? 1,
+      deformationMode:
+          DeformationMode.values.asNameMap()[
+              prefs.getString('deformationMode')] ??
+          DeformationMode.areaChange,
+      aspectRatioMode:
+          AspectRatioMode.values.asNameMap()[
+              prefs.getString('aspectRatioMode')] ??
+          AspectRatioMode.equivalentDiameter,
       density: density,
       alloyGradeName: alloyGradeName,
       themeMode:
@@ -157,6 +169,8 @@ class SettingsStorage {
   void saveSettings(AppSettings s) {
     _save('sliderStep', s.sliderStep);
     _save('displayRounding', s.displayRounding);
+    _save('deformationMode', s.deformationMode.name);
+    _save('aspectRatioMode', s.aspectRatioMode.name);
     _save('density', s.density);
     _save('alloyGrade', s.alloyGradeName);
     _save('themeMode', s.themeMode.name);

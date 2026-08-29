@@ -72,8 +72,18 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Scaffold(
         appBar: AppBar(toolbarHeight: 0, backgroundColor: cs.surface),
         body: SafeArea(
+          // 底部不避让：内容延伸到悬浮胶囊下方（配合外层 Scaffold 的
+          // extendBody 实现毛玻璃效果），由 ListView 底部 padding 留出净空
+          bottom: false,
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: kSpace16, vertical: kSpace8),
+            padding: EdgeInsets.only(
+              left: kSpace16,
+              right: kSpace16,
+              top: kSpace8,
+              bottom:
+                  MediaQuery.viewPaddingOf(context).bottom +
+                  kFloatingNavClearance,
+            ),
             children: [
               // Section: Theme Mode
               _sectionHeader('主题模式', cs),
@@ -121,6 +131,51 @@ class _SettingsPageState extends State<SettingsPage> {
                 options: const [1, 5, 10],
                 labelFormatter: (v) => '$v',
                 onChanged: (v) => p.setDisplayRounding(v),
+              ),
+
+              const Divider(height: kSpace32),
+
+              // Section: Deformation Mode
+              _sectionHeader('变形量计算方式', cs),
+              SegmentedToggle<DeformationMode>(
+                value: p.deformationMode,
+                options: const [
+                  DeformationMode.areaChange,
+                  DeformationMode.forgingConvention,
+                ],
+                labelFormatter: (m) => switch (m) {
+                  DeformationMode.areaChange => '截面变化率',
+                  DeformationMode.forgingConvention => '锻造惯例',
+                },
+                onChanged: (v) => p.setDeformationMode(v),
+              ),
+              const SizedBox(height: kSpace6),
+              Text(
+                '截面变化率：镦/拔均按（原面积−新面积）/原面积；'
+                '锻造惯例：镦粗按高度压缩率、拔长按截面收缩率',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+
+              const Divider(height: kSpace32),
+
+              // Section: Aspect Ratio Denominator
+              _sectionHeader('方坯高径比分母', cs),
+              SegmentedToggle<AspectRatioMode>(
+                value: p.aspectRatioMode,
+                options: const [
+                  AspectRatioMode.equivalentDiameter,
+                  AspectRatioMode.sideLength,
+                ],
+                labelFormatter: (m) => switch (m) {
+                  AspectRatioMode.equivalentDiameter => '等效直径',
+                  AspectRatioMode.sideLength => '边长',
+                },
+                onChanged: (v) => p.setAspectRatioMode(v),
+              ),
+              const SizedBox(height: kSpace6),
+              Text(
+                '圆柱始终用直径；方坯可选等效直径（同面积圆的直径）或直接用边长',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
 
               const Divider(height: kSpace32),

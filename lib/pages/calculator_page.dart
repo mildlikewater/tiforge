@@ -89,7 +89,12 @@ class CalculatorPage extends StatelessWidget {
           ],
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(kSpace16, 0, kSpace16, kSpace12),
+          padding: EdgeInsets.fromLTRB(
+            kSpace16,
+            0,
+            kSpace16,
+            MediaQuery.viewPaddingOf(context).bottom + kFloatingNavClearance,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

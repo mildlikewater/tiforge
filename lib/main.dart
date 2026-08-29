@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'models/forging_provider.dart';
 import 'pages/calculator_page.dart';
 import 'pages/settings_page.dart';
+import 'widgets/floating_nav_bar.dart';
 
 void main() {
   runApp(const TiForgeApp());
@@ -65,6 +65,8 @@ class _AppShellState extends State<AppShell> {
     final goingRight = _currentIndex > _previousIndex;
 
     return Scaffold(
+      // 内容延伸到底部，滚动时从悬浮胶囊下方穿过（毛玻璃效果）
+      extendBody: true,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 400),
         switchInCurve: Curves.easeOutCubic,
@@ -84,28 +86,19 @@ class _AppShellState extends State<AppShell> {
             ? const CalculatorPage(key: ValueKey(0))
             : const SettingsPage(key: ValueKey(1)),
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: FloatingNavBar(
+        items: const [
+          FloatingNavItem(icon: Icons.calculate_outlined, label: '计算'),
+          FloatingNavItem(icon: Icons.settings_outlined, label: '设置'),
+        ],
         selectedIndex: _currentIndex,
-        onDestinationSelected: (i) {
-          HapticFeedback.selectionClick();
+        onSelected: (i) {
           FocusManager.instance.primaryFocus?.unfocus();
           setState(() {
             _previousIndex = _currentIndex;
             _currentIndex = i;
           });
         },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.calculate_outlined),
-            selectedIcon: Icon(Icons.calculate),
-            label: '计算',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: '设置',
-          ),
-        ],
       ),
     );
   }
