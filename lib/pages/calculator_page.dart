@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import '../theme/app_constants.dart';
 import '../widgets/matrix_panel.dart';
 import '../widgets/sequence_panel.dart';
 
@@ -22,12 +23,10 @@ class CalculatorPage extends StatelessWidget {
             PopupMenuButton<String>(
               tooltip: '选择牌号',
               onSelected: (name) {
-                for (final g in p.alloyGrades) {
-                  if (g.name == name) {
-                    p.setAlloyGrade(g);
-                    break;
-                  }
-                }
+                final grade = p.alloyGrades
+                    .where((g) => g.name == name)
+                    .firstOrNull;
+                if (grade != null) p.setAlloyGrade(grade);
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -90,13 +89,13 @@ class CalculatorPage extends StatelessWidget {
           ],
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(kSpace16, 0, kSpace16, kSpace12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 2x2 Matrix Panel
               const MatrixPanel(),
-              const SizedBox(height: 20),
+              const SizedBox(height: kSpace20),
 
               // 自由镦拔序列卡片
               const SequencePanel(),

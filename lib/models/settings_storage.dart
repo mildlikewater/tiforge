@@ -1,0 +1,195 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'app_settings.dart';
+import 'base_params.dart';
+import 'forge_types.dart';
+import 'sequence.dart';
+
+/// 从持久化存储读取的全部数据（已按默认值回退解析完成）。
+class StoredData {
+  const StoredData({
+    required this.modOrder,
+    required this.weight,
+    required this.sideOrDiameter,
+    required this.length,
+    required this.shapeType,
+    required this.sliderStep,
+    required this.displayRounding,
+    required this.density,
+    required this.alloyGradeName,
+    required this.themeMode,
+    required this.themeColorName,
+    required this.alloyGrades,
+    required this.weightUnit,
+    required this.seqSteps,
+  });
+
+  final List<ParamType>? modOrder;
+  final double weight;
+  final double sideOrDiameter;
+  final double length;
+  final ShapeType shapeType;
+  final int sliderStep;
+  final int displayRounding;
+  final double density;
+  final String alloyGradeName;
+  final ThemeModeSetting themeMode;
+  final String themeColorName;
+  final List<AlloyGrade> alloyGrades;
+  final WeightUnit weightUnit;
+
+  /// 序列卡片 (是否方形, 截面积)，已过滤非法项。
+  final List<(bool, double)> seqSteps;
+}
+
+/// 类型安全的持久化层：集中管理 SharedPreferences 的全部键与格式。
+///
+/// 键名保持历史格式，升级时无需迁移已有数据。
+class SettingsStorage {
+  // ---- 读取 ----
+
+  Future<StoredData> load() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // LIFO 修改顺序
+    final orderStr = prefs.getStringList('modOrder');
+    List<ParamType>? modOrder;
+    if (orderStr != null && orderStr.length == 3) {
+      final map = ParamType.values.asNameMap();
+      final types = [for (final s in orderStr) map[s]];
+      if (types.every((t) => t != null) && types.toSet().length == 3) {
+        modOrder = types.cast<ParamType>();
+      }
+    }
+
+    // 自定义牌号列表
+    var alloyGrades = List<AlloyGrade>.of(kDefaultAlloyGrades);
+    final savedGrades = prefs.getStringList('alloyGrades');
+    if (savedGrades != null && savedGrades.isNotEmpty) {
+      final parsed = <AlloyGrade>[];
+      for (final entry in savedGrades) {
+        final parts = entry.split('|');
+        if (parts.length == 2) {
+          final d = double.tryParse(parts[1]);
+          if (d != null && d > 0 && parts[0].trim().isNotEmpty) {
+            parsed.add(AlloyGrade(parts[0].trim(), d));
+          }
+        }
+      }
+      if (parsed.isNotEmpty) alloyGrades = parsed;
+    }
+
+    // 密度与牌号：未存牌号时用存储密度；牌号匹配时以牌号密度为准；
+    // 存了牌号但已不存在时记为“自定义”，密度保持存储值。
+    var density = prefs.getDouble('density') ?? 4.51;
+    var alloyGradeName = kDefaultAlloyGrades.first.name;
+    final savedGrade = prefs.getString('alloyGrade');
+    if (savedGrade != null) {
+      final match = _gradeOf(alloyGrades, savedGrade);
+      if (match != null) {
+        alloyGradeName = match.name;
+        density = match.density;
+      } else {
+        alloyGradeName = '自定义';
+      }
+    }
+
+    return StoredData(
+      modOrder: modOrder,
+      weight: prefs.getDouble('baseWeight') ?? 0,
+      sideOrDiameter: prefs.getDouble('baseSide') ?? 0,
+      length: prefs.getDouble('baseLength') ?? 0,
+      shapeType:
+          ShapeType.values.asNameMap()[prefs.getString('baseShape')] ??
+          ShapeType.square,
+      sliderStep: prefs.getInt('sliderStep') ?? 5,
+      displayRounding: prefs.getInt('displayRounding') ?? 1,
+      density: density,
+      alloyGradeName: alloyGradeName,
+      themeMode:
+          ThemeModeSetting.values.asNameMap()[prefs.getString('themeMode')] ??
+          ThemeModeSetting.system,
+      themeColorName: _resolveThemeColor(prefs.getString('themeColor')),
+      alloyGrades: alloyGrades,
+      weightUnit:
+          WeightUnit.values.asNameMap()[prefs.getString('weightUnit')] ??
+          WeightUnit.kg,
+      seqSteps: _parseSeqSteps(prefs),
+    );
+  }
+
+  static AlloyGrade? _gradeOf(List<AlloyGrade> grades, String name) {
+    for (final g in grades) {
+      if (g.name == name) return g;
+    }
+    return null;
+  }
+
+  static String _resolveThemeColor(String? saved) {
+    if (saved != null && kThemeColorOptions.any((o) => o.name == saved)) {
+      return saved;
+    }
+    return kThemeColorOptions.first.name;
+  }
+
+  static List<(bool, double)> _parseSeqSteps(SharedPreferences prefs) {
+    final shapes = prefs.getStringList('seqStepShapes') ?? const [];
+    final areas = prefs.getStringList('seqStepAreas') ?? const [];
+    if (shapes.isEmpty || shapes.length != areas.length) return const [];
+    final result = <(bool, double)>[];
+    for (var i = 0; i < shapes.length; i++) {
+      final a = double.tryParse(areas[i]);
+      if (a == null || !a.isFinite || a <= 0) continue;
+      result.add((shapes[i] != 'round', a));
+    }
+    return result;
+  }
+
+  // ---- 写入 ----
+
+  void saveBase(BaseParams base) {
+    _save('baseWeight', base.weight);
+    _save('baseSide', base.sideOrDiameter);
+    _save('baseLength', base.length);
+    _save('baseShape', base.shapeType.name);
+    _save('modOrder', [for (final t in base.modOrder) t.name]);
+  }
+
+  void saveSettings(AppSettings s) {
+    _save('sliderStep', s.sliderStep);
+    _save('displayRounding', s.displayRounding);
+    _save('density', s.density);
+    _save('alloyGrade', s.alloyGradeName);
+    _save('themeMode', s.themeMode.name);
+    _save('themeColor', s.themeColorName);
+    _save('weightUnit', s.weightUnit.name);
+    _save('alloyGrades', [
+      for (final g in s.alloyGrades) '${g.name}|${g.density}',
+    ]);
+  }
+
+  void saveSeqSteps(SequenceController seq) {
+    _save('seqStepShapes', [
+      for (final s in seq.steps) s.isSquare ? 'square' : 'round',
+    ]);
+    _save('seqStepAreas', [for (final s in seq.steps) s.area.toString()]);
+  }
+
+  Future<void> _save(String key, dynamic value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (value is List<String>) {
+        await prefs.setStringList(key, value);
+      }
+    } catch (_) {
+      // 持久化失败不应影响正常使用。
+    }
+  }
+}

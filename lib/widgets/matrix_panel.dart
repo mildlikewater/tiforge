@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import '../theme/app_constants.dart';
 import 'drag_number_field.dart';
-
-/// 毛坯输入允许的最小/最大值（仅用于保证数值为正）。
-const double _kMinValue = 0.01;
-const double _kMaxValue = 1e8;
 
 /// 毛坯参数 2×2 面板：单击数字弹出自带小键盘输入，不支持长按拖动。
 class MatrixPanel extends StatelessWidget {
@@ -18,23 +15,25 @@ class MatrixPanel extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Container(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withAlpha(64),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: cs.outlineVariant.withAlpha(128), width: 1.5),
+      decoration: surfaceBoxDecoration(
+        cs,
+        radius: kRadius24,
+        colorAlpha: 64,
+        borderAlpha: 128,
+        borderWidth: 1.5,
       ),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(kSpace12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               Expanded(child: _buildShapeToggle(p, cs)),
-              const SizedBox(width: 10),
+              const SizedBox(width: kSpace10),
               Expanded(
                 child: _buildParamCell(
                   label: p.isSquare ? '边长 mm' : '直径 mm',
-                  value: p.displaySideOrDiameter(),
+                  value: p.sideOrDiameter,
                   active: p.isParamActive(ParamType.side),
                   onChanged: (v) => p.setSideOrDiameter(v),
                   cs: cs,
@@ -42,7 +41,7 @@ class MatrixPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: kSpace10),
           Row(
             children: [
               Expanded(
@@ -56,11 +55,11 @@ class MatrixPanel extends StatelessWidget {
                   cs: cs,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: kSpace10),
               Expanded(
                 child: _buildParamCell(
                   label: '长度 mm',
-                  value: p.displayLength(),
+                  value: p.length,
                   active: p.isParamActive(ParamType.length),
                   onChanged: (v) => p.setLength(v),
                   cs: cs,
@@ -89,8 +88,8 @@ class MatrixPanel extends StatelessWidget {
           label: label,
           labelSuffix: suffix,
           value: value,
-          min: _kMinValue,
-          max: _kMaxValue,
+          min: kMinInputValue,
+          max: kMaxInputValue,
           unit: '',
           step: 1,
           enableDrag: false,
@@ -163,7 +162,7 @@ class MatrixPanel extends StatelessWidget {
         height: 52,
         decoration: BoxDecoration(
           color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(kRadius12),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -183,7 +182,7 @@ class MatrixPanel extends StatelessWidget {
                     height: 52,
                     decoration: BoxDecoration(
                       color: cs.primary,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(kRadius12),
                     ),
                   ),
                 ),

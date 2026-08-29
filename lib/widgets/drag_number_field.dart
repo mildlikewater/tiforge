@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_constants.dart';
 import 'number_keypad.dart';
 
 /// 数字框：单击弹出本软件自带的小键盘编辑，长按约 0.7s 后上下滑动调节。
@@ -108,19 +109,21 @@ class _DragNumberFieldState extends State<DragNumberField> {
                         ..onLongPressMoveUpdate = (_usable && !_editing)
                             ? _onMove
                             : null
-                        ..onLongPressEnd = _onEnd
-                        ..onLongPressCancel = _onCancel;
+                        ..onLongPressEnd = (_) {
+                          _disarm();
+                        }
+                        ..onLongPressCancel = _disarm;
                     },
                   ),
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: kSpace10, vertical: kSpace8),
             decoration: BoxDecoration(
               color: cs.surfaceContainerHighest.withAlpha(
                 _editing ? 220 : (_armed ? 220 : 120),
               ),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(kRadius12),
               border: Border.all(
                 color: _editing || _armed
                     ? cs.primary
@@ -373,12 +376,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
     }
   }
 
-  void _onEnd(LongPressEndDetails details) {
-    if (!_armed) return;
-    setState(() => _armed = false);
-  }
-
-  void _onCancel() {
+  void _disarm() {
     if (!_armed) return;
     setState(() => _armed = false);
   }

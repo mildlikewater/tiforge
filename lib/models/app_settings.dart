@@ -1,0 +1,72 @@
+import 'forge_types.dart';
+
+/// 应用设置项：主题、步长、取整、密度、牌号、重量单位。
+///
+/// 纯状态与校验，不负责持久化（由 SettingsStorage 处理）也不触发通知。
+class AppSettings {
+  ThemeModeSetting themeMode = ThemeModeSetting.system;
+  String themeColorName = kThemeColorOptions.first.name;
+  int sliderStep = 5;
+  int displayRounding = 1;
+  double density = 4.51;
+  String alloyGradeName = kDefaultAlloyGrades.first.name;
+  List<AlloyGrade> alloyGrades = List.of(kDefaultAlloyGrades);
+  WeightUnit weightUnit = WeightUnit.kg;
+
+  /// 设置是否已从持久化存储加载完成。
+  bool loaded = false;
+
+  ThemeColorOption get themeColorOption => kThemeColorOptions.firstWhere(
+    (o) => o.name == themeColorName,
+    orElse: () => kThemeColorOptions.first,
+  );
+
+  bool get isCustomGrade => alloyGradeName == '自定义';
+
+  String get weightUnitLabel => weightUnit.name;
+
+  /// 应用密度与牌号名（"自定义" 等），由调用方负责联动重算与保存。
+  void applyDensity(String gradeName, double d) {
+    alloyGradeName = gradeName;
+    density = d;
+  }
+
+  void addGrade(String name, double densityValue) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || densityValue <= 0) return;
+    if (alloyGrades.any((g) => g.name == trimmed)) return;
+    alloyGrades = [...alloyGrades, AlloyGrade(trimmed, densityValue)];
+  }
+
+  /// 更新牌号；返回当前选中的牌号是否被影响（需要联动重算）。
+  bool updateGrade(String oldName, String newName, double densityValue) {
+    final idx = alloyGrades.indexWhere((g) => g.name == oldName);
+    if (idx < 0) return false;
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || densityValue <= 0) return false;
+    if (trimmed != oldName && alloyGrades.any((g) => g.name == trimmed)) {
+      return false;
+    }
+    alloyGrades = [...alloyGrades]..[idx] = AlloyGrade(trimmed, densityValue);
+    final affectsSelected = alloyGradeName == oldName;
+    if (affectsSelected) applyDensity(trimmed, densityValue);
+    return affectsSelected;
+  }
+
+  /// 删除牌号；返回当前选中的牌号是否被删除。
+  bool removeGrade(String name) {
+    if (alloyGrades.length <= 1) return false;
+    final idx = alloyGrades.indexWhere((g) => g.name == name);
+    if (idx < 0) return false;
+    alloyGrades = [...alloyGrades]..removeAt(idx);
+    if (alloyGradeName == name) {
+      alloyGradeName = '自定义';
+      return true;
+    }
+    return false;
+  }
+
+  void toggleWeightUnit() {
+    weightUnit = weightUnit == WeightUnit.kg ? WeightUnit.g : WeightUnit.kg;
+  }
+}

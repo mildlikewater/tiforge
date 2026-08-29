@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/models/forging_provider.dart';
@@ -146,9 +147,7 @@ void main() {
       p.setSideOrDiameter(607);
       p.setLength(1003);
       expect(p.sideOrDiameter, 607);
-      expect(p.displaySideOrDiameter(), 607);
       expect(p.length, 1003);
-      expect(p.displayLength(), 1003);
 
       p.addSequenceStep();
       expect(p.sequenceStepSide(0), 605); // 卡片边长 607 → 605
@@ -338,6 +337,111 @@ void main() {
       final p = ForgingProvider();
       await p.loadSettings();
       expect(p.sequenceSteps, isEmpty);
+    });
+  });
+
+  group('高径比', () {
+    test('圆柱高径比 = 长度/直径', () {
+      final p = ForgingProvider();
+      p.setShapeType(ShapeType.round);
+      p.setSideOrDiameter(100);
+      p.setLength(250);
+      p.addSequenceStep();
+      expect(p.sequenceStepAspectRatio(0), closeTo(250 / 100, 1e-6));
+    });
+
+    test('方坯高径比 = 长度/等效直径（同面积圆的直径）', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      final eqD = 2 * math.sqrt(360000 / math.pi);
+      expect(p.sequenceStepAspectRatio(0), closeTo(1000 / eqD, 1e-6));
+    });
+
+    test('高径比随卡片变形更新', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      final before = p.sequenceStepAspectRatio(0);
+      p.setSequenceStepSide(0, 700);
+      expect(p.sequenceStepAspectRatio(0), isNot(closeTo(before, 1e-6)));
+      expect(p.sequenceStepAspectRatio(0).isFinite, isTrue);
+    });
+  });
+
+  group('撤销/重做', () {
+    test('撤销/重做序列编辑', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      expect(p.sequenceStepCount, 1);
+      expect(p.sequenceStepSide(0), 600);
+
+      p.setSequenceStepSide(0, 700);
+      expect(p.sequenceStepSide(0), 700);
+
+      p.undo();
+      expect(p.sequenceStepSide(0), 600);
+
+      p.undo(); // 撤销新增卡片
+      expect(p.sequenceStepCount, 0);
+
+      p.redo();
+      expect(p.sequenceStepCount, 1);
+      expect(p.sequenceStepSide(0), 600);
+
+      p.redo();
+      expect(p.sequenceStepSide(0), 700);
+    });
+
+    test('撤销毛坯修改恢复被动参数', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000); // 重量为被动参数
+      final w0 = p.weight;
+      p.setSideOrDiameter(500); // 重量重算
+      expect(p.weight, isNot(closeTo(w0, 1e-9)));
+      p.undo();
+      expect(p.sideOrDiameter, 600);
+      expect(p.weight, closeTo(w0, 1e-9));
+    });
+
+    test('撤销恢复牌号与密度', () {
+      final p = ForgingProvider();
+      p.setAlloyGrade(kDefaultAlloyGrades.firstWhere((g) => g.name == 'TC4'));
+      final d0 = p.density;
+      p.setAlloyGrade(kDefaultAlloyGrades.firstWhere((g) => g.name == 'TC18'));
+      expect(p.density, isNot(closeTo(d0, 1e-9)));
+      p.undo();
+      expect(p.alloyGradeName, 'TC4');
+      expect(p.density, closeTo(d0, 1e-9));
+    });
+
+    test('新操作清空重做栈', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      expect(p.canUndo, isTrue);
+      p.undo();
+      expect(p.canRedo, isTrue);
+      p.setLength(900); // 新操作
+      expect(p.canRedo, isFalse);
+      expect(p.canUndo, isTrue);
+    });
+
+    test('不同参数的连续修改各自成步', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.setSideOrDiameter(500);
+      p.undo();
+      expect(p.sideOrDiameter, 600); // 只回退边长，长度保持 1000
+      expect(p.length, 1000);
+      p.undo();
+      expect(p.length, 0);
     });
   });
 }

@@ -19,11 +19,9 @@ android {
         applicationId = "com.forge.tiforge"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // 版本号不在此处硬编码，由 Flutter 从 pubspec.yaml 的 version 派生。
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = 3
-        // Android 版本名按要求固定为 26.3.0（不随 pubspec 的 1.0.0 变化）
-        versionName = "26.3.0"
     }
 
     buildTypes {

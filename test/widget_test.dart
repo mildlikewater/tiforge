@@ -79,6 +79,7 @@ void main() {
 
     expect(find.text('-'), findsOneWidget);
     expect(find.text('变形 0%'), findsOneWidget);
+    expect(find.text('高径比 1.48'), findsOneWidget); // 1000 / 等效直径 677.03
     expect(find.text('600'), findsWidgets);
     expect(find.text('1000'), findsWidgets);
     expect(find.text('点击下方加号新增一步'), findsNothing);
@@ -145,7 +146,50 @@ void main() {
 
     expect(find.text('镦'), findsOneWidget);
     expect(find.text('变形 36%'), findsOneWidget);
+    expect(find.text('高径比 0.93'), findsOneWidget); // 734.69 / 等效直径 789.92
     expect(find.text('735'), findsOneWidget); // 长度 3.6e8/490000
+  });
+
+  testWidgets('undo and redo buttons revert and restore edits', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    // 无毛坯参数时序列面板不渲染，撤销/重做按钮不存在
+    expect(find.byIcon(Icons.undo), findsNothing);
+    expect(find.byIcon(Icons.redo), findsNothing);
+
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    final sideField = _cardSideField();
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '700');
+    expect(
+      find.descendant(of: _cardSideField(), matching: find.text('700')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.byIcon(Icons.undo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.undo));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: _cardSideField(), matching: find.text('600')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byIcon(Icons.redo));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: _cardSideField(), matching: find.text('700')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('editing a card cascades to following cards', (

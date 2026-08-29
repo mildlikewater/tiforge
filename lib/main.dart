@@ -28,20 +28,17 @@ class _AppView extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
     final seed = p.themeColorOption.seed;
+    ThemeData themeFor(Brightness brightness) => ThemeData(
+      colorSchemeSeed: seed,
+      useMaterial3: true,
+      brightness: brightness,
+    );
 
     return MaterialApp(
       title: 'TiForge',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: seed,
-        useMaterial3: true,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: seed,
-        useMaterial3: true,
-        brightness: Brightness.dark,
-      ),
+      theme: themeFor(Brightness.light),
+      darkTheme: themeFor(Brightness.dark),
       themeMode: switch (p.themeModeSetting) {
         ThemeModeSetting.light => ThemeMode.light,
         ThemeModeSetting.dark => ThemeMode.dark,

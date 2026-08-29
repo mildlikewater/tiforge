@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import '../theme/app_constants.dart';
 import 'drag_number_field.dart';
 import 'shape_toggle.dart';
-
-/// 卡片允许输入的最小/最大值（仅用于保证数值为正，不限制实际使用范围）。
-const double _kMinValue = 0.01;
-const double _kMaxValue = 1e8;
 
 /// 镦拔序列计算面板：自由增删的串联计算卡片。
 class SequencePanel extends StatelessWidget {
@@ -31,14 +28,14 @@ class SequencePanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _BaseSummary(p),
-        const SizedBox(height: 12),
+        const SizedBox(height: kSpace12),
         for (var i = 0; i < steps.length; i++) ...[
           _StepCard(index: i, step: steps[i]),
-          const SizedBox(height: 10),
+          const SizedBox(height: kSpace10),
         ],
         if (steps.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(vertical: kSpace10),
             child: Center(
               child: Text(
                 '点击下方加号新增一步',
@@ -46,7 +43,22 @@ class SequencePanel extends StatelessWidget {
               ),
             ),
           ),
-        _AddButton(onPressed: p.addSequenceStep),
+        Row(
+          children: [
+            IconButton(
+              onPressed: p.canUndo ? p.undo : null,
+              tooltip: '撤销',
+              icon: const Icon(Icons.undo),
+            ),
+            IconButton(
+              onPressed: p.canRedo ? p.redo : null,
+              tooltip: '重做',
+              icon: const Icon(Icons.redo),
+            ),
+            const SizedBox(width: kSpace8),
+            Expanded(child: _AddButton(onPressed: p.addSequenceStep)),
+          ],
+        ),
       ],
     );
   }
@@ -62,12 +74,8 @@ class _BaseSummary extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withAlpha(80),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cs.outlineVariant.withAlpha(120), width: 1.2),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: kSpace12, vertical: kSpace8),
+      decoration: surfaceBoxDecoration(cs, radius: kRadius14),
       child: Row(
         children: [
           Icon(
@@ -75,10 +83,10 @@ class _BaseSummary extends StatelessWidget {
             size: 18,
             color: cs.primary,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: kSpace8),
           Expanded(
             child: Text(
-              '毛坯：${p.isSquare ? '边长' : '直径'} ${p.displaySideOrDiameter().toStringAsFixed(0)} mm　长度 ${p.displayLength().toStringAsFixed(0)} mm',
+              '毛坯：${p.isSquare ? '边长' : '直径'} ${p.sideOrDiameter.toStringAsFixed(0)} mm　长度 ${p.length.toStringAsFixed(0)} mm',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ),
@@ -110,6 +118,7 @@ class _StepCard extends StatelessWidget {
     final sideLabel = isSq ? '边长' : '直径';
     final label = p.sequenceStepLabel(index);
     final deformation = p.sequenceStepDeformation(index);
+    final aspectRatio = p.sequenceStepAspectRatio(index);
     final stepStep = p.sliderStep.toDouble();
 
     return Dismissible(
@@ -119,10 +128,10 @@ class _StepCard extends StatelessWidget {
       background: _deleteBackground(cs, Alignment.centerLeft),
       secondaryBackground: _deleteBackground(cs, Alignment.centerRight),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: kSpace10, vertical: kSpace10),
         decoration: BoxDecoration(
           color: cs.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(kRadius16),
           border: Border.all(
             color: cs.outlineVariant.withAlpha(100),
             width: 1.3,
@@ -149,7 +158,7 @@ class _StepCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: kSpace6),
             ShapeToggle(
               isSquare: isSq,
               onToggle: () {
@@ -160,43 +169,65 @@ class _StepCard extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: kSpace8),
             Expanded(
               flex: 3,
               child: DragNumberField(
                 label: sideLabel,
                 value: p.sequenceStepSide(index),
-                min: _kMinValue,
-                max: _kMaxValue,
+                min: kMinInputValue,
+                max: kMaxInputValue,
                 unit: 'mm',
                 step: stepStep,
                 onChanged: (v) => p.setSequenceStepSide(index, v),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: kSpace8),
             Expanded(
               flex: 3,
               child: DragNumberField(
                 label: '长度',
                 value: step.length,
-                min: _kMinValue,
-                max: _kMaxValue,
+                min: kMinInputValue,
+                max: kMaxInputValue,
                 unit: 'mm',
                 step: stepStep,
                 onChanged: (v) => p.setSequenceStepLength(index, v),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: kSpace8),
+            // 右侧两行：变形百分比 + 变形后高径比（长度/等效直径）
             SizedBox(
-              width: 56,
-              child: Text(
-                '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurfaceVariant,
-                ),
+              width: 64,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: kSpace2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '高径比 ${aspectRatio.toStringAsFixed(2)}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: cs.outline,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -208,10 +239,10 @@ class _StepCard extends StatelessWidget {
   Widget _deleteBackground(ColorScheme cs, Alignment alignment) {
     return Container(
       alignment: alignment,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: kSpace20),
       decoration: BoxDecoration(
         color: cs.errorContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(kRadius16),
       ),
       child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
     );
@@ -231,7 +262,7 @@ class _AddButton extends StatelessWidget {
       label: const Text('新增一步'),
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius14)),
       ),
     );
   }

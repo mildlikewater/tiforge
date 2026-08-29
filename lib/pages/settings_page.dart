@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../app_info.dart';
 import '../models/forging_provider.dart';
+import '../theme/app_constants.dart';
 import '../widgets/settings_widgets.dart';
 import 'grade_page.dart';
 
@@ -23,7 +25,7 @@ class _SettingsPageState extends State<SettingsPage> {
     super.initState();
     _provider = context.read<ForgingProvider>();
     _provider.addListener(_onProviderChange);
-    _syncDensity(_provider);
+    _syncDensity();
     _densityFocus.addListener(_syncAfterFocusChange);
   }
 
@@ -37,20 +39,20 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _onProviderChange() {
     if (!mounted) return;
-    _syncDensity(_provider);
+    _syncDensity();
   }
 
   void _syncAfterFocusChange() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _syncDensity(_provider);
+      _syncDensity();
     });
   }
 
-  void _syncDensity(ForgingProvider p) {
+  void _syncDensity() {
     if (!_densityFocus.hasFocus) {
       _densityError = false;
-      _densityCtrl.text = p.density.toString();
+      _densityCtrl.text = _provider.density.toString();
     }
   }
 
@@ -71,7 +73,7 @@ class _SettingsPageState extends State<SettingsPage> {
         appBar: AppBar(toolbarHeight: 0, backgroundColor: cs.surface),
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: kSpace16, vertical: kSpace8),
             children: [
               // Section: Theme Mode
               _sectionHeader('主题模式', cs),
@@ -90,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (v) => p.setThemeModeSetting(v),
               ),
 
-              const Divider(height: 32),
+              const Divider(height: kSpace32),
 
               // Section: Theme Color
               _sectionHeader('主题色', cs),
@@ -99,7 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (name) => p.setThemeColor(name),
               ),
 
-              const Divider(height: 32),
+              const Divider(height: kSpace32),
 
               // Section: Slider Step
               _sectionHeader('滑动调节步长 (mm)', cs),
@@ -110,7 +112,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (v) => p.setSliderStep(v),
               ),
 
-              const Divider(height: 32),
+              const Divider(height: kSpace32),
 
               // Section: Display Rounding
               _sectionHeader('取整规则', cs),
@@ -121,12 +123,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (v) => p.setDisplayRounding(v),
               ),
 
-              const Divider(height: 32),
+              const Divider(height: kSpace32),
 
               // Section: Density
               _sectionHeader('密度调整', cs),
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: kSpace8),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: SizedBox(
@@ -159,7 +161,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
 
-              const Divider(height: 32),
+              const Divider(height: kSpace32),
 
               // Section: Grade Management Entry
               ListTile(
@@ -172,7 +174,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
 
-              const Divider(height: 32),
+              const Divider(height: kSpace32),
 
               // About
               ListTile(
@@ -184,19 +186,19 @@ class _SettingsPageState extends State<SettingsPage> {
                   context: context,
                   applicationIcon: const FlutterLogo(size: 50),
                   applicationName: 'TiForge',
-                  applicationVersion: '26.3.0',
+                  applicationVersion: kAppVersion,
                   applicationLegalese: '© 2026 TiForge',
                   children: [
-                    const SizedBox(height: 12),
+                    const SizedBox(height: kSpace12),
                     const Text(
                       '钛合金锻造镦拔计算器\n感谢使用',
                       style: TextStyle(height: 1.5),
                     ),
-                    const Divider(height: 24),
+                    const Divider(height: kSpace24),
                     const Row(
                       children: [
                         Icon(Icons.person, size: 18, color: Colors.grey),
-                        SizedBox(width: 8),
+                        SizedBox(width: kSpace8),
                         Text(
                           '软件作者：',
                           style: TextStyle(fontWeight: FontWeight.bold),
@@ -204,11 +206,11 @@ class _SettingsPageState extends State<SettingsPage> {
                         Text('jiayu'),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: kSpace8),
                     const Row(
                       children: [
                         Icon(Icons.email, size: 18, color: Colors.grey),
-                        SizedBox(width: 8),
+                        SizedBox(width: kSpace8),
                         Text(
                           '联系方式：',
                           style: TextStyle(fontWeight: FontWeight.bold),
@@ -228,7 +230,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _sectionHeader(String title, ColorScheme cs) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: kSpace8),
       child: Text(
         title,
         style: TextStyle(
@@ -252,10 +254,10 @@ class _ThemeColorPicker extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: kSpace4),
       child: Wrap(
-        spacing: 14,
-        runSpacing: 14,
+        spacing: kSpace14,
+        runSpacing: kSpace14,
         children: [
           for (final o in kThemeColorOptions)
             GestureDetector(
@@ -281,7 +283,7 @@ class _ThemeColorPicker extends StatelessWidget {
                         ? const Icon(Icons.check, size: 18, color: Colors.white)
                         : null,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: kSpace4),
                   Text(
                     o.name,
                     style: TextStyle(

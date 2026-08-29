@@ -1,647 +1,379 @@
-import 'dart:math' as math;
-import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'app_settings.dart';
+import 'base_params.dart';
+import 'forge_types.dart';
+import 'sequence.dart';
+import 'settings_storage.dart';
 
-enum ShapeType { square, round }
+export 'forge_types.dart';
 
-enum ParamType { weight, side, length }
-
-enum WeightUnit { kg, g }
-
-/// 主题模式：浅色 / 深色 / 跟随系统。
-enum ThemeModeSetting { light, dark, system }
-
-/// 主题色选项。
-class ThemeColorOption {
-  const ThemeColorOption(this.name, this.seed);
-
-  final String name;
-  final Color seed;
-}
-
-/// 可选主题色（浅色与深色模式共用同一色种）。
-/// 各色均为降低饱和度后的柔和版本，避免界面颜色过艳。
-const List<ThemeColorOption> kThemeColorOptions = [
-  ThemeColorOption('蓝色', Color(0xFF6A92C0)),
-  ThemeColorOption('靛蓝', Color(0xFF5D6493)),
-  ThemeColorOption('青色', Color(0xFF346962)),
-  ThemeColorOption('绿色', Color(0xFF567D57)),
-  ThemeColorOption('橙色', Color(0xFFEFAE78)),
-  ThemeColorOption('红色', Color(0xFFC67777)),
-  ThemeColorOption('紫色', Color(0xFF825A9A)),
-  ThemeColorOption('蓝灰', Color(0xFF434B4F)),
-];
-
-/// 镦拔序列中的一张计算卡片。
-class ForgingSequenceStep {
-  ForgingSequenceStep({
-    required this.isSquare,
-    required this.area,
-    required this.length,
-  }) : id = _nextId++;
-
-  static int _nextId = 0;
-
-  /// 稳定标识，用于界面删除动画的 Key。
-  final int id;
-  bool isSquare;
-  double area;
-  double length;
-}
-
-/// 钛合金牌号及密度 (g/cm³)。
-class AlloyGrade {
-  const AlloyGrade(this.name, this.density);
-
-  final String name;
-  final double density;
-}
-
-/// 默认牌号列表（用户可在设置页增删改，改动会持久化）。
-const List<AlloyGrade> kDefaultAlloyGrades = [
-  AlloyGrade('TA1', 4.51),
-  AlloyGrade('TA2', 4.51),
-  AlloyGrade('TA16', 4.49),
-  AlloyGrade('TA18', 4.47),
-  AlloyGrade('TA22', 4.50),
-  AlloyGrade('TA31', 4.50),
-  AlloyGrade('TB9', 4.82),
-  AlloyGrade('TC4', 4.43),
-  AlloyGrade('TC6', 4.50),
-  AlloyGrade('TC11', 4.48),
-  AlloyGrade('TC18', 4.65),
-];
-
-/// 理论重量显示：超过 4 位时按 3 位一组用空格分隔（如 1 623 600）。
-String formatWeightText(double v) {
-  if (!v.isFinite) return '';
-  final rounded = v.round();
-  final neg = rounded < 0 ? '-' : '';
-  final digits = rounded.abs().toString();
-  if (digits.length <= 4) return '$neg$digits';
-  final buf = StringBuffer(neg);
-  for (var i = 0; i < digits.length; i++) {
-    buf.write(digits[i]);
-    final remaining = digits.length - i - 1;
-    if (remaining > 0 && remaining % 3 == 0) buf.write(' ');
-  }
-  return buf.toString();
-}
-
+/// 全局状态协调器：组合 [BaseParams]、[SequenceController]、[AppSettings]，
+/// 负责跨模块联动（被动重算、序列级联）、持久化调度与撤销/重做。
+///
+/// 撤销/重做覆盖会改变计算结果的修改：毛坯参数、形状、密度/牌号、
+/// 牌号列表以及序列卡片。纯展示类设置（主题、取整、步长、单位）不入栈。
 class ForgingProvider extends ChangeNotifier {
-  // === Base Material Parameters ===
-  double _weight = 0.0;
-  double _sideOrDiameter = 0.0;
-  double _length = 0.0;
-  ShapeType _shapeType = ShapeType.square;
+  final BaseParams base = BaseParams();
+  late final SequenceController seq = SequenceController(base);
+  final AppSettings settings = AppSettings();
+  final SettingsStorage storage = SettingsStorage();
 
-  // === LIFO Tracking (most recent first) ===
-  final List<ParamType> _modOrder = [
-    ParamType.side,
-    ParamType.length,
-    ParamType.weight,
-  ];
+  // ==================== Undo / Redo ====================
 
-  // === Sequence ===
-  final List<ForgingSequenceStep> _seqSteps = [];
+  final List<_StateSnapshot> _undoStack = [];
+  final List<_StateSnapshot> _redoStack = [];
+  DateTime _lastEdit = DateTime.fromMillisecondsSinceEpoch(0);
+  String? _lastMutationKey;
+  static const int _maxUndoDepth = 50;
+  static const Duration _coalesceWindow = Duration(milliseconds: 800);
 
-  // === Settings ===
-  ThemeModeSetting _themeModeSetting = ThemeModeSetting.system;
-  String _themeColorName = kThemeColorOptions.first.name;
-  int _sliderStep = 5;
-  int _displayRounding = 1;
-  double _density = 4.51;
-  String _alloyGradeName = kDefaultAlloyGrades.first.name;
-  List<AlloyGrade> _alloyGrades = List.of(kDefaultAlloyGrades);
-  WeightUnit _weightUnit = WeightUnit.kg;
-  bool _settingsLoaded = false;
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
 
-  // ==================== Getters ====================
-
-  double get weight => _weight;
-  double get sideOrDiameter => _sideOrDiameter;
-  double get length => _length;
-  ShapeType get shapeType => _shapeType;
-  bool get isSquare => _shapeType == ShapeType.square;
-  List<ParamType> get modOrder => List.unmodifiable(_modOrder);
-  List<ForgingSequenceStep> get sequenceSteps => List.unmodifiable(_seqSteps);
-  int get sequenceStepCount => _seqSteps.length;
-
-  int get sliderStep => _sliderStep;
-  int get displayRounding => _displayRounding;
-  double get density => _density;
-  ThemeModeSetting get themeModeSetting => _themeModeSetting;
-  String get themeColorName => _themeColorName;
-  ThemeColorOption get themeColorOption => kThemeColorOptions.firstWhere(
-    (o) => o.name == _themeColorName,
-    orElse: () => kThemeColorOptions.first,
-  );
-  String get alloyGradeName => _alloyGradeName;
-  bool get isCustomGrade => _alloyGradeName == '自定义';
-  List<AlloyGrade> get alloyGrades => List.unmodifiable(_alloyGrades);
-  WeightUnit get weightUnit => _weightUnit;
-  String get weightUnitLabel => _weightUnit == WeightUnit.g ? 'g' : 'kg';
-  bool get settingsLoaded => _settingsLoaded;
-
-  // === Computed ===
-
-  double get baseArea {
-    if (_sideOrDiameter <= 0) return 0;
-    return isSquare
-        ? _sideOrDiameter * _sideOrDiameter
-        : math.pi * (_sideOrDiameter / 2) * (_sideOrDiameter / 2);
-  }
-
-  double get volume => baseArea * _length;
-
-  bool get hasBaseValues => _weight > 0 && _sideOrDiameter > 0 && _length > 0;
-
-  bool isParamActive(ParamType type) => _modOrder.indexOf(type) < 2;
-
-  // === Static helpers ===
-
-  static double _areaToSide(double area, bool isSquare) {
-    if (area <= 0) return 0;
-    return isSquare ? math.sqrt(area) : 2 * math.sqrt(area / math.pi);
-  }
-
-  static double _sideToArea(double side, bool isSquare) {
-    if (side <= 0) return 0;
-    return isSquare ? side * side : math.pi * (side / 2) * (side / 2);
-  }
-
-  // 顶部毛坯输入框显示原始值：用户可任意输入整数，不做取整
-  double displayWeight() => _weight;
-  double displaySideOrDiameter() => _sideOrDiameter;
-  double displayLength() => _length;
-
-  /// 按当前重量单位显示理论重量（g 或 kg）。
-  double displayWeightForUnit() =>
-      _weightUnit == WeightUnit.g ? _weight * 1000 : _weight;
-
-  /// 把按当前单位输入的值转换为内部使用的 kg。
-  double weightInputToKg(double v) =>
-      _weightUnit == WeightUnit.g ? v / 1000 : v;
-
-  double _roundForDisplay(double v) {
-    if (_displayRounding <= 0) return v;
-    return (v / _displayRounding).round() * _displayRounding.toDouble();
-  }
-
-  // ==================== Settings Persistence ====================
-
-  Future<void> loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    // LIFO 修改顺序
-    final orderStr = prefs.getStringList('modOrder');
-    if (orderStr != null && orderStr.length == 3) {
-      final types = [for (final s in orderStr) _paramTypeFromName(s)];
-      if (types.every((t) => t != null) && types.toSet().length == 3) {
-        _modOrder
-          ..clear()
-          ..addAll(types.cast<ParamType>());
-      }
-    }
-
-    _weight = prefs.getDouble('baseWeight') ?? 0;
-    _sideOrDiameter = prefs.getDouble('baseSide') ?? 0;
-    _length = prefs.getDouble('baseLength') ?? 0;
-    _shapeType = prefs.getString('baseShape') == 'round'
-        ? ShapeType.round
-        : ShapeType.square;
-
-    _sliderStep = prefs.getInt('sliderStep') ?? 5;
-    _displayRounding = prefs.getInt('displayRounding') ?? 1;
-    _density = prefs.getDouble('density') ?? 4.51;
-
-    _themeModeSetting = switch (prefs.getString('themeMode')) {
-      'light' => ThemeModeSetting.light,
-      'dark' => ThemeModeSetting.dark,
-      _ => ThemeModeSetting.system,
-    };
-    final savedThemeColor = prefs.getString('themeColor');
-    _themeColorName =
-        savedThemeColor != null &&
-            kThemeColorOptions.any((o) => o.name == savedThemeColor)
-        ? savedThemeColor
-        : kThemeColorOptions.first.name;
-
-    // 自定义牌号列表
-    final savedGrades = prefs.getStringList('alloyGrades');
-    if (savedGrades != null && savedGrades.isNotEmpty) {
-      final parsed = <AlloyGrade>[];
-      for (final entry in savedGrades) {
-        final parts = entry.split('|');
-        if (parts.length == 2) {
-          final d = double.tryParse(parts[1]);
-          if (d != null && d > 0 && parts[0].trim().isNotEmpty) {
-            parsed.add(AlloyGrade(parts[0].trim(), d));
-          }
-        }
-      }
-      if (parsed.isNotEmpty) _alloyGrades = parsed;
-    }
-
-    final savedGrade = prefs.getString('alloyGrade');
-    if (savedGrade != null) {
-      final match = _alloyGrades.where((g) => g.name == savedGrade);
-      if (match.isNotEmpty) {
-        _alloyGradeName = match.first.name;
-        _density = match.first.density;
-      } else {
-        _alloyGradeName = '自定义';
-      }
-    }
-
-    _weightUnit = prefs.getString('weightUnit') == 'g'
-        ? WeightUnit.g
-        : WeightUnit.kg;
-
-    _recalculatePassive();
-    _loadSequenceSteps(prefs);
-    _settingsLoaded = true;
+  void undo() {
+    if (_undoStack.isEmpty) return;
+    _redoStack.add(_capture());
+    _apply(_undoStack.removeLast());
+    _persistAll();
     notifyListeners();
   }
 
-  Future<void> _saveSetting(String key, dynamic value) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (value is double) {
-        await prefs.setDouble(key, value);
-      } else if (value is int) {
-        await prefs.setInt(key, value);
-      } else if (value is bool) {
-        await prefs.setBool(key, value);
-      } else if (value is String) {
-        await prefs.setString(key, value);
-      } else if (value is List<String>) {
-        await prefs.setStringList(key, value);
-      }
-    } catch (_) {
-      // 持久化失败不应影响正常使用。
+  void redo() {
+    if (_redoStack.isEmpty) return;
+    _undoStack.add(_capture());
+    _apply(_redoStack.removeLast());
+    _persistAll();
+    notifyListeners();
+  }
+
+  /// 记录一步可撤销状态。
+  ///
+  /// [key] 标识修改来源：同一来源的连续修改（如长按拖动）在窗口内
+  /// 合并为一个撤销步骤，不同来源的快速操作各自成步。
+  void _pushUndo(String key) {
+    final now = DateTime.now();
+    final snapshot = _capture();
+    if (_undoStack.isNotEmpty &&
+        key == _lastMutationKey &&
+        now.difference(_lastEdit) <= _coalesceWindow) {
+      _undoStack[_undoStack.length - 1] = snapshot;
+    } else {
+      _undoStack.add(snapshot);
+      if (_undoStack.length > _maxUndoDepth) _undoStack.removeAt(0);
     }
+    _redoStack.clear();
+    _lastEdit = now;
+    _lastMutationKey = key;
   }
 
-  ParamType? _paramTypeFromName(String s) => switch (s) {
-    'weight' => ParamType.weight,
-    'side' => ParamType.side,
-    'length' => ParamType.length,
-    _ => null,
-  };
+  _StateSnapshot _capture() => _StateSnapshot(
+    weight: base.weight,
+    side: base.sideOrDiameter,
+    length: base.length,
+    shape: base.shapeType,
+    modOrder: List.of(base.modOrder),
+    density: settings.density,
+    gradeName: settings.alloyGradeName,
+    alloyGrades: List.of(settings.alloyGrades),
+    steps: [for (final s in seq.steps) (s.isSquare, s.area)],
+  );
 
-  String _paramTypeName(ParamType t) => switch (t) {
-    ParamType.weight => 'weight',
-    ParamType.side => 'side',
-    ParamType.length => 'length',
-  };
-
-  void _saveBaseParams() {
-    _saveSetting('baseWeight', _weight);
-    _saveSetting('baseSide', _sideOrDiameter);
-    _saveSetting('baseLength', _length);
-    _saveSetting('baseShape', isSquare ? 'square' : 'round');
-    _saveSetting('modOrder', [for (final t in _modOrder) _paramTypeName(t)]);
+  void _apply(_StateSnapshot s) {
+    base
+      ..weight = s.weight
+      ..sideOrDiameter = s.side
+      ..length = s.length
+      ..shapeType = s.shape;
+    base.modOrder
+      ..clear()
+      ..addAll(s.modOrder);
+    settings
+      ..density = s.density
+      ..alloyGradeName = s.gradeName
+      ..alloyGrades = List.of(s.alloyGrades);
+    seq.replaceAll(s.steps);
   }
 
-  // ==================== Settings Setters ====================
+  void _clearHistory() {
+    _undoStack.clear();
+    _redoStack.clear();
+    _lastEdit = DateTime.fromMillisecondsSinceEpoch(0);
+    _lastMutationKey = null;
+  }
+
+  // ==================== Getters ====================
+
+  double get weight => base.weight;
+  double get sideOrDiameter => base.sideOrDiameter;
+  double get length => base.length;
+  ShapeType get shapeType => base.shapeType;
+  bool get isSquare => base.isSquare;
+  List<ParamType> get modOrder => List.unmodifiable(base.modOrder);
+  List<ForgingSequenceStep> get sequenceSteps => seq.steps;
+  int get sequenceStepCount => seq.count;
+
+  int get sliderStep => settings.sliderStep;
+  int get displayRounding => settings.displayRounding;
+  double get density => settings.density;
+  ThemeModeSetting get themeModeSetting => settings.themeMode;
+  String get themeColorName => settings.themeColorName;
+  ThemeColorOption get themeColorOption => settings.themeColorOption;
+  String get alloyGradeName => settings.alloyGradeName;
+  bool get isCustomGrade => settings.isCustomGrade;
+  List<AlloyGrade> get alloyGrades => List.unmodifiable(settings.alloyGrades);
+  WeightUnit get weightUnit => settings.weightUnit;
+  String get weightUnitLabel => settings.weightUnitLabel;
+  bool get settingsLoaded => settings.loaded;
+
+  // === Computed ===
+
+  double get baseArea => base.baseArea;
+  double get volume => base.volume;
+  bool get hasBaseValues => base.hasBaseValues;
+
+  bool isParamActive(ParamType type) => base.isParamActive(type);
+
+  /// 按当前重量单位显示理论重量（g 或 kg）。
+  double displayWeightForUnit() =>
+      settings.weightUnit == WeightUnit.g ? base.weight * 1000 : base.weight;
+
+  /// 把按当前单位输入的值转换为内部使用的 kg。
+  double weightInputToKg(double v) =>
+      settings.weightUnit == WeightUnit.g ? v / 1000 : v;
+
+  // ==================== 加载 ====================
+
+  Future<void> loadSettings() async {
+    final data = await storage.load();
+    final modOrder = data.modOrder;
+    if (modOrder != null) {
+      base.modOrder
+        ..clear()
+        ..addAll(modOrder);
+    }
+    base.weight = data.weight;
+    base.sideOrDiameter = data.sideOrDiameter;
+    base.length = data.length;
+    base.shapeType = data.shapeType;
+    settings
+      ..sliderStep = data.sliderStep
+      ..displayRounding = data.displayRounding
+      ..themeMode = data.themeMode
+      ..themeColorName = data.themeColorName
+      ..alloyGrades = List.of(data.alloyGrades)
+      ..alloyGradeName = data.alloyGradeName
+      ..density = data.density
+      ..weightUnit = data.weightUnit;
+
+    base.recalculatePassive(settings.density);
+    seq.replaceAll(base.volume > 0 ? data.seqSteps : const []);
+    settings.loaded = true;
+    _clearHistory();
+    notifyListeners();
+  }
+
+  // ==================== 设置项（不入撤销栈） ====================
 
   void setSliderStep(int v) {
-    _sliderStep = v;
-    _saveSetting('sliderStep', v);
+    settings.sliderStep = v;
+    storage.saveSettings(settings);
     notifyListeners();
   }
 
   void setDisplayRounding(int v) {
-    _displayRounding = v;
-    _saveSetting('displayRounding', v);
+    settings.displayRounding = v;
+    storage.saveSettings(settings);
     notifyListeners();
   }
 
   void setThemeModeSetting(ThemeModeSetting mode) {
-    if (_themeModeSetting == mode) return;
-    _themeModeSetting = mode;
-    _saveSetting('themeMode', switch (mode) {
-      ThemeModeSetting.light => 'light',
-      ThemeModeSetting.dark => 'dark',
-      ThemeModeSetting.system => 'system',
-    });
+    if (settings.themeMode == mode) return;
+    settings.themeMode = mode;
+    storage.saveSettings(settings);
     notifyListeners();
   }
 
   void setThemeColor(String name) {
-    if (_themeColorName == name) return;
+    if (settings.themeColorName == name) return;
     if (!kThemeColorOptions.any((o) => o.name == name)) return;
-    _themeColorName = name;
-    _saveSetting('themeColor', name);
+    settings.themeColorName = name;
+    storage.saveSettings(settings);
     notifyListeners();
-  }
-
-  void setDensity(double v) {
-    if (v <= 0) return;
-    final oldBaseArea = baseArea;
-    _density = v;
-    _alloyGradeName = '自定义';
-    _saveSetting('density', v);
-    _saveSetting('alloyGrade', _alloyGradeName);
-    _recalculatePassive();
-    _syncSequenceToBase(oldBaseArea);
-    notifyListeners();
-  }
-
-  // ==================== Alloy Grades ====================
-
-  void setAlloyGrade(AlloyGrade grade) {
-    if (_alloyGradeName == grade.name) return;
-    final oldBaseArea = baseArea;
-    _alloyGradeName = grade.name;
-    _density = grade.density;
-    _saveSetting('alloyGrade', grade.name);
-    _saveSetting('density', grade.density);
-    _recalculatePassive();
-    _syncSequenceToBase(oldBaseArea);
-    notifyListeners();
-  }
-
-  void addAlloyGrade(String name, double density) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty || density <= 0) return;
-    if (_alloyGrades.any((g) => g.name == trimmed)) return;
-    _alloyGrades = [..._alloyGrades, AlloyGrade(trimmed, density)];
-    _saveAlloyGrades();
-    notifyListeners();
-  }
-
-  void updateAlloyGrade(String oldName, String newName, double density) {
-    final idx = _alloyGrades.indexWhere((g) => g.name == oldName);
-    if (idx < 0) return;
-    final trimmed = newName.trim();
-    if (trimmed.isEmpty || density <= 0) return;
-    if (trimmed != oldName && _alloyGrades.any((g) => g.name == trimmed)) {
-      return;
-    }
-    _alloyGrades = [..._alloyGrades]..[idx] = AlloyGrade(trimmed, density);
-    _saveAlloyGrades();
-    if (_alloyGradeName == oldName) {
-      final oldBaseArea = baseArea;
-      _alloyGradeName = trimmed;
-      _density = density;
-      _saveSetting('alloyGrade', trimmed);
-      _saveSetting('density', density);
-      _recalculatePassive();
-      _syncSequenceToBase(oldBaseArea);
-    }
-    notifyListeners();
-  }
-
-  void removeAlloyGrade(String name) {
-    if (_alloyGrades.length <= 1) return;
-    final idx = _alloyGrades.indexWhere((g) => g.name == name);
-    if (idx < 0) return;
-    _alloyGrades = [..._alloyGrades]..removeAt(idx);
-    _saveAlloyGrades();
-    if (_alloyGradeName == name) {
-      _alloyGradeName = '自定义';
-      _saveSetting('alloyGrade', _alloyGradeName);
-    }
-    notifyListeners();
-  }
-
-  void _saveAlloyGrades() {
-    _saveSetting('alloyGrades', [
-      for (final g in _alloyGrades) '${g.name}|${g.density}',
-    ]);
   }
 
   void toggleWeightUnit() {
-    _weightUnit = _weightUnit == WeightUnit.kg ? WeightUnit.g : WeightUnit.kg;
-    _saveSetting('weightUnit', _weightUnit == WeightUnit.g ? 'g' : 'kg');
+    settings.toggleWeightUnit();
+    storage.saveSettings(settings);
     notifyListeners();
   }
 
-  // ==================== Base Parameter Setters ====================
+  // ==================== 毛坯参数 ====================
 
-  void setWeight(double w) {
-    if (w < 0) return;
-    final oldBaseArea = baseArea;
-    _weight = w;
-    _bumpModOrder(ParamType.weight);
-    _recalculatePassive();
-    _syncSequenceToBase(oldBaseArea);
-    notifyListeners();
-  }
+  void setWeight(double w) => _setBaseParam(ParamType.weight, w);
 
-  void setSideOrDiameter(double v) {
+  void setSideOrDiameter(double v) => _setBaseParam(ParamType.side, v);
+
+  void setLength(double l) => _setBaseParam(ParamType.length, l);
+
+  /// 修改毛坯参数后统一：提升 LIFO 优先级、重算被动参数、级联序列。
+  void _setBaseParam(ParamType type, double v) {
     if (v < 0) return;
-    final oldBaseArea = baseArea;
-    _sideOrDiameter = v;
-    _bumpModOrder(ParamType.side);
-    _recalculatePassive();
-    _syncSequenceToBase(oldBaseArea);
-    notifyListeners();
-  }
-
-  void setLength(double l) {
-    if (l < 0) return;
-    final oldBaseArea = baseArea;
-    _length = l;
-    _bumpModOrder(ParamType.length);
-    _recalculatePassive();
-    _syncSequenceToBase(oldBaseArea);
-    notifyListeners();
+    _mutateCalc('base:${type.name}', () {
+      final oldArea = base.baseArea;
+      base.set(type, v);
+      base.recalculatePassive(settings.density);
+      seq.syncToBase(oldArea);
+    });
   }
 
   void setShapeType(ShapeType type) {
-    if (_shapeType == type) return;
-    final oldBaseArea = baseArea;
-    _shapeType = type;
-    _recalculatePassive();
-    _syncSequenceToBase(oldBaseArea);
-    notifyListeners();
+    if (base.shapeType == type) return;
+    _mutateCalc('base:shape', () {
+      final oldArea = base.baseArea;
+      base.shapeType = type;
+      base.recalculatePassive(settings.density);
+      seq.syncToBase(oldArea);
+    });
   }
 
-  // ==================== LIFO ====================
+  // ==================== 密度与牌号 ====================
 
-  void _bumpModOrder(ParamType type) {
-    _modOrder.remove(type);
-    _modOrder.insert(0, type);
+  void setDensity(double v) {
+    if (v <= 0) return;
+    _mutateCalc('density', () {
+      final oldArea = base.baseArea;
+      settings.applyDensity('自定义', v);
+      base.recalculatePassive(settings.density);
+      seq.syncToBase(oldArea);
+    });
   }
 
-  void _recalculatePassive() {
-    final passive = _modOrder[2];
-
-    switch (passive) {
-      case ParamType.weight:
-        if (_sideOrDiameter > 0 && _length > 0) {
-          _weight = baseArea * _length * _density * 1e-6;
-        }
-        break;
-      case ParamType.side:
-        if (_weight > 0 && _length > 0 && _density > 0) {
-          final a = _weight / (_length * _density * 1e-6);
-          _sideOrDiameter = isSquare
-              ? math.sqrt(a)
-              : 2 * math.sqrt(a / math.pi);
-        }
-        break;
-      case ParamType.length:
-        if (_weight > 0 && _sideOrDiameter > 0 && _density > 0) {
-          _length = _weight / (baseArea * _density * 1e-6);
-        }
-        break;
-    }
-    _saveBaseParams();
+  void setAlloyGrade(AlloyGrade grade) {
+    if (settings.alloyGradeName == grade.name) return;
+    _mutateCalc('density', () {
+      final oldArea = base.baseArea;
+      settings.applyDensity(grade.name, grade.density);
+      base.recalculatePassive(settings.density);
+      seq.syncToBase(oldArea);
+    });
   }
 
-  // ==================== Sequence Logic ====================
-
-  bool sequenceStepIsSquare(int index) {
-    if (index < 0 || index >= _seqSteps.length) return isSquare;
-    return _seqSteps[index].isSquare;
+  void addAlloyGrade(String name, double density) {
+    _mutateCalc('grades', () => settings.addGrade(name, density));
   }
 
-  double sequenceStepSide(int index) {
-    if (index < 0 || index >= _seqSteps.length) return 0;
-    return _roundForDisplay(
-      _areaToSide(_seqSteps[index].area, sequenceStepIsSquare(index)),
-    );
+  void updateAlloyGrade(String oldName, String newName, double density) {
+    _mutateCalc('grades', () {
+      final oldArea = base.baseArea;
+      final affectsSelected = settings.updateGrade(oldName, newName, density);
+      if (affectsSelected) {
+        base.recalculatePassive(settings.density);
+        seq.syncToBase(oldArea);
+      }
+    });
   }
 
-  /// 卡片长度按取整规则显示。
-  double sequenceStepLength(int index) {
-    if (index < 0 || index >= _seqSteps.length) return 0;
-    return _roundForDisplay(_seqSteps[index].length);
+  void removeAlloyGrade(String name) {
+    _mutateCalc('grades', () => settings.removeGrade(name));
   }
 
-  /// 该步变形量：截面积增减量 / 原截面积（原截面积 = 上一步，第一张为毛坯）。
-  /// 返回 (原截面积 - 当前截面积) / 原截面积，拔长为正、镦粗为负。
-  double sequenceStepDeformation(int index) {
-    if (index < 0 || index >= _seqSteps.length) return 0;
-    final cur = _seqSteps[index].area;
-    final prev = index == 0 ? baseArea : _seqSteps[index - 1].area;
-    if (cur <= 0 || prev <= 0) return 0;
-    return (prev - cur) / prev;
-  }
+  // ==================== 序列卡片 ====================
 
-  /// 镦/拔自动判断：截面积变大 = 镦，变小 = 拔，完全相同 = “-”。
-  String sequenceStepLabel(int index) {
-    if (index < 0 || index >= _seqSteps.length) return '-';
-    final cur = _seqSteps[index].area;
-    final prev = index == 0 ? baseArea : _seqSteps[index - 1].area;
-    final diff = cur - prev;
-    if (diff > 1e-9) return '镦';
-    if (diff < -1e-9) return '拔';
-    return '-';
-  }
+  bool sequenceStepIsSquare(int index) => seq.stepIsSquare(index);
 
-  /// 新增一张卡片，默认复制上一张（第一张复制毛坯），变形量为 0、显示“-”。
+  double sequenceStepSide(int index) =>
+      seq.stepSide(index, settings.displayRounding);
+
+  double sequenceStepLength(int index) =>
+      seq.stepLength(index, settings.displayRounding);
+
+  double sequenceStepDeformation(int index) => seq.stepDeformation(index);
+
+  String sequenceStepLabel(int index) => seq.stepLabel(index);
+
+  /// 该步变形后的高径比：长度 / 截面等效直径（圆柱即直径）。
+  double sequenceStepAspectRatio(int index) => seq.stepAspectRatio(index);
+
   void addSequenceStep() {
-    if (!hasBaseValues) return;
-    final last = _seqSteps.isEmpty ? null : _seqSteps.last;
-    final prevArea = last?.area ?? baseArea;
-    final prevSquare = last?.isSquare ?? isSquare;
-    _seqSteps.add(
-      ForgingSequenceStep(
-        isSquare: prevSquare,
-        area: prevArea,
-        length: volume / prevArea,
-      ),
-    );
-    _saveSeqSteps();
-    notifyListeners();
+    if (!base.hasBaseValues) return;
+    _mutateSeq('seq:add', () => seq.add());
   }
 
   void removeSequenceStep(int index) {
-    if (index < 0 || index >= _seqSteps.length) return;
-    _seqSteps.removeAt(index);
-    _saveSeqSteps();
-    notifyListeners();
+    if (index < 0 || index >= seq.count) return;
+    _mutateSeq('seq:remove', () => seq.remove(index));
   }
 
   void setSequenceStepShape(int index, ShapeType type) {
-    if (index < 0 || index >= _seqSteps.length) return;
-    _seqSteps[index].isSquare = type == ShapeType.square;
-    _saveSeqSteps();
-    notifyListeners();
+    if (index < 0 || index >= seq.count) return;
+    _mutateSeq('seq:$index:shape', () => seq.setShape(index, type));
   }
 
-  void setSequenceStepSide(int index, double sideOrDiam) {
-    if (!hasBaseValues || index < 0 || index >= _seqSteps.length) return;
-    if (!sideOrDiam.isFinite || sideOrDiam <= 0) return;
-    final rounded = _roundForDisplay(sideOrDiam);
-    if (rounded <= 0) return;
-    final oldAreas = [for (final s in _seqSteps) s.area];
-    final step = _seqSteps[index];
-    step.area = _sideToArea(rounded, step.isSquare);
-    step.length = volume / step.area;
-    _applyPropagation(oldAreas, index);
-    _saveSeqSteps();
-    notifyListeners();
+  void setSequenceStepSide(int index, double v) {
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) return;
+    if (!v.isFinite || v <= 0) return;
+    if (SequenceController.roundValue(v, settings.displayRounding) <= 0) return;
+    _mutateSeq('seq:$index:side', () => seq.setSide(index, v, settings.displayRounding));
   }
 
   void setSequenceStepLength(int index, double len) {
-    if (!hasBaseValues || index < 0 || index >= _seqSteps.length) return;
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) return;
     if (!len.isFinite || len <= 0) return;
-    final rounded = _roundForDisplay(len);
-    if (rounded <= 0) return;
-    final oldAreas = [for (final s in _seqSteps) s.area];
-    final step = _seqSteps[index];
-    step.area = volume / rounded;
-    step.length = rounded;
-    _applyPropagation(oldAreas, index);
-    _saveSeqSteps();
+    if (SequenceController.roundValue(len, settings.displayRounding) <= 0) {
+      return;
+    }
+    _mutateSeq(
+      'seq:$index:length',
+      () => seq.setLength(index, len, settings.displayRounding),
+    );
+  }
+
+  // ==================== 变更封装 ====================
+
+  /// 计算类变更：入撤销栈 → 执行 → 持久化全部相关数据 → 通知。
+  void _mutateCalc(String key, void Function() fn) {
+    _pushUndo(key);
+    fn();
+    _persistAll();
     notifyListeners();
   }
 
-  /// 编辑某张卡后，从它往后按各段原有面积比例级联重算。
-  void _applyPropagation(List<double> oldAreas, int index) {
-    for (var j = index + 1; j < _seqSteps.length; j++) {
-      _seqSteps[j].area =
-          _seqSteps[j - 1].area * (oldAreas[j] / oldAreas[j - 1]);
-      _seqSteps[j].length = volume / _seqSteps[j].area;
-    }
+  /// 仅序列卡片变更。
+  void _mutateSeq(String key, void Function() fn) {
+    _pushUndo(key);
+    fn();
+    storage.saveSeqSteps(seq);
+    notifyListeners();
   }
 
-  /// 毛坯参数变化后保持各段面积比例重新串联。
-  void _syncSequenceToBase(double oldBaseArea) {
-    if (_seqSteps.isEmpty) return;
-    final v = volume;
-    if (v <= 0) return;
-    final oldAreas = [for (final s in _seqSteps) s.area];
-    if (oldBaseArea > 0 && baseArea > 0) {
-      _seqSteps[0].area = baseArea * (oldAreas[0] / oldBaseArea);
-    }
-    _seqSteps[0].length = v / _seqSteps[0].area;
-    _applyPropagation(oldAreas, 0);
+  void _persistAll() {
+    storage.saveBase(base);
+    storage.saveSettings(settings);
+    storage.saveSeqSteps(seq);
   }
+}
 
-  void _saveSeqSteps() {
-    _saveSetting('seqStepShapes', [
-      for (final s in _seqSteps) s.isSquare ? 'square' : 'round',
-    ]);
-    _saveSetting('seqStepAreas', [
-      for (final s in _seqSteps) s.area.toString(),
-    ]);
-  }
+/// 撤销/重做用状态快照。
+class _StateSnapshot {
+  const _StateSnapshot({
+    required this.weight,
+    required this.side,
+    required this.length,
+    required this.shape,
+    required this.modOrder,
+    required this.density,
+    required this.gradeName,
+    required this.alloyGrades,
+    required this.steps,
+  });
 
-  void _loadSequenceSteps(SharedPreferences prefs) {
-    _seqSteps.clear();
-    final shapes = prefs.getStringList('seqStepShapes') ?? const [];
-    final areas = prefs.getStringList('seqStepAreas') ?? const [];
-    if (shapes.isEmpty || shapes.length != areas.length) return;
-    final v = volume;
-    if (v <= 0) return;
-    for (var i = 0; i < shapes.length; i++) {
-      final a = double.tryParse(areas[i]);
-      if (a == null || !a.isFinite || a <= 0) continue;
-      _seqSteps.add(
-        ForgingSequenceStep(
-          isSquare: shapes[i] != 'round',
-          area: a,
-          length: v / a,
-        ),
-      );
-    }
-  }
+  final double weight;
+  final double side;
+  final double length;
+  final ShapeType shape;
+  final List<ParamType> modOrder;
+  final double density;
+  final String gradeName;
+  final List<AlloyGrade> alloyGrades;
+  final List<(bool, double)> steps;
 }

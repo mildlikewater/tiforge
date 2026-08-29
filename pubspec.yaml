@@ -1,5 +1,5 @@
 name: tiforge
-description: "A new Flutter project."
+description: "钛合金锻造镦拔计算器（TiForge）"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+# 版本号唯一来源：Android/iOS/macOS/Windows 构建版本均由本行派生。
+version: 26.3.0+3
 
 environment:
   sdk: ^3.12.0

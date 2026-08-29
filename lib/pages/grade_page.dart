@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import '../theme/app_constants.dart';
 
 /// 独立的牌号管理界面：查看、选择、添加、编辑、删除牌号。
 class GradePage extends StatelessWidget {
@@ -17,10 +18,10 @@ class GradePage extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: kSpace16, vertical: kSpace8),
           children: [
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: kSpace8),
               child: Text(
                 '点击牌号可设为当前牌号，也可添加、编辑或删除。',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
@@ -78,15 +79,9 @@ class GradePage extends StatelessWidget {
     ForgingProvider p, {
     String? oldName,
   }) async {
-    AlloyGrade? existing;
-    if (oldName != null) {
-      for (final g in p.alloyGrades) {
-        if (g.name == oldName) {
-          existing = g;
-          break;
-        }
-      }
-    }
+    final existing = oldName == null
+        ? null
+        : p.alloyGrades.where((g) => g.name == oldName).firstOrNull;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final densityCtrl = TextEditingController(
       text: (existing?.density ?? 4.51).toString(),
@@ -107,7 +102,7 @@ class GradePage extends StatelessWidget {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: kSpace10),
             TextField(
               controller: densityCtrl,
               keyboardType: const TextInputType.numberWithOptions(
