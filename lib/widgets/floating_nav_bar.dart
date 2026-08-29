@@ -30,7 +30,7 @@ class FloatingNavBar extends StatelessWidget {
   static const double barHeight = 56;
 
   /// 胶囊与屏幕底边的间隙。
-  static const double bottomGap = 12;
+  static const double bottomGap = 8;
 
   /// 外圈圆角（= barHeight / 2，全圆头）。
   static const double radius = 28;
@@ -75,7 +75,7 @@ class FloatingNavBar extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
                   decoration: BoxDecoration(
                     // 高透明度 + 强模糊，呈现更接近液态玻璃的透亮质感
