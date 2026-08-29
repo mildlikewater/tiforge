@@ -241,6 +241,46 @@ void main() {
     expect(find.text('高径比 1.16'), findsOneWidget);
   });
 
+  testWidgets('scheme drawer saves, auto-updates and loads schemes', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester); // 方坯 600×1000
+
+    // 左上角书签按钮打开抽屉
+    await tester.tap(find.byTooltip('计算方案'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('暂无方案'), findsOneWidget);
+
+    // 保存当前为新方案 → 抽屉自动关闭
+    await tester.tap(find.byIcon(Icons.save_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('计算方案'), findsNothing);
+
+    // 重新打开，看到"方案 1"
+    await tester.tap(find.byTooltip('计算方案'));
+    await tester.pumpAndSettle();
+    expect(find.text('方案 1'), findsOneWidget);
+    expect(find.text('1 个方案'), findsOneWidget);
+
+    // 关闭抽屉（点遮罩）
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pumpAndSettle();
+
+    // 修改边长 600→500：实时写回方案 1（列表副标题更新为 500×1000）
+    await _editField(tester, _matrixSideField(), '500');
+    await tester.tap(find.byTooltip('计算方案'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('500×1000'), findsOneWidget);
+
+    // 载入方案 1：恢复 500 并成为当前方案
+    await tester.tap(find.text('方案 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('500'), findsWidgets);
+  });
+
   testWidgets('editing a card cascades to following cards', (
     WidgetTester tester,
   ) async {

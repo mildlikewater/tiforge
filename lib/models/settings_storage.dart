@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_settings.dart';
 import 'base_params.dart';
+import 'calculation_scheme.dart';
 import 'forge_types.dart';
 import 'sequence.dart';
 
@@ -23,6 +25,7 @@ class StoredData {
     required this.alloyGrades,
     required this.weightUnit,
     required this.seqSteps,
+    required this.schemes,
   });
 
   final List<ParamType>? modOrder;
@@ -43,6 +46,9 @@ class StoredData {
 
   /// 序列卡片 (是否方形, 截面积)，已过滤非法项。
   final List<(bool, double)> seqSteps;
+
+  /// 已保存的计算方案列表。
+  final List<CalculationScheme> schemes;
 }
 
 /// 类型安全的持久化层：集中管理 SharedPreferences 的全部键与格式。
@@ -126,6 +132,7 @@ class SettingsStorage {
           WeightUnit.values.asNameMap()[prefs.getString('weightUnit')] ??
           WeightUnit.kg,
       seqSteps: _parseSeqSteps(prefs),
+      schemes: _parseSchemes(prefs),
     );
   }
 
@@ -154,6 +161,27 @@ class SettingsStorage {
       result.add((shapes[i] != 'round', a));
     }
     return result;
+  }
+
+  static List<CalculationScheme> _parseSchemes(SharedPreferences prefs) {
+    final raw = prefs.getString('schemes');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final result = <CalculationScheme>[];
+      for (final e in decoded) {
+        if (e is! Map) continue;
+        final scheme = CalculationScheme.fromJson(
+          Map<String, Object?>.from(e),
+        );
+        if (scheme != null) result.add(scheme);
+      }
+      return result;
+    } catch (_) {
+      // 数据损坏时忽略，不影响正常使用。
+      return const [];
+    }
   }
 
   // ---- 写入 ----
@@ -186,6 +214,10 @@ class SettingsStorage {
       for (final s in seq.steps) s.isSquare ? 'square' : 'round',
     ]);
     _save('seqStepAreas', [for (final s in seq.steps) s.area.toString()]);
+  }
+
+  void saveSchemes(List<CalculationScheme> schemes) {
+    _save('schemes', jsonEncode([for (final s in schemes) s.toJson()]));
   }
 
   Future<void> _save(String key, dynamic value) async {

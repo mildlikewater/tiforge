@@ -534,4 +534,120 @@ void main() {
       expect(p.sequenceStepAspectRatio(0), closeTo(byDiameter, 1e-9));
     });
   });
+
+  group('计算方案', () {
+    test('保存当前为新方案并自动命名、成为当前方案', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.saveCurrentAsNewScheme();
+      expect(p.schemes.length, 1);
+      expect(p.schemes.first.name, '方案 1');
+      expect(p.currentSchemeName, '方案 1');
+      expect(p.schemes.first.sideOrDiameter, 600);
+      expect(p.schemes.first.weight, closeTo(1623.6, 1e-6));
+    });
+
+    test('编辑实时写回当前方案', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.saveCurrentAsNewScheme();
+      p.setSideOrDiameter(500);
+      expect(p.schemes.first.sideOrDiameter, 500);
+      expect(p.schemes.first.weight, closeTo(1127.5, 1e-6));
+    });
+
+    test('载入方案恢复毛坯/序列并可撤销', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      p.setSequenceStepSide(0, 700);
+      p.saveCurrentAsNewScheme(); // 方案 1：边长 600、卡 700
+      p.saveCurrentAsNewScheme(); // 方案 2：相同内容，当前=方案 2
+      p.setSequenceStepSide(0, 300); // 方案 2 实时写回为 300
+
+      p.loadScheme('方案 1');
+      expect(p.sideOrDiameter, 600);
+      expect(p.sequenceStepSide(0), 700);
+      expect(p.currentSchemeName, '方案 1');
+
+      p.undo(); // 撤销载入
+      expect(p.sequenceStepSide(0), 300);
+      expect(p.currentSchemeName, '方案 2');
+    });
+
+    test('新建空白方案清空工作区并切换', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.createBlankScheme();
+      expect(p.schemes.length, 1);
+      expect(p.schemes.first.name, '方案 1');
+      expect(p.schemes.first.sideOrDiameter, 0);
+      expect(p.hasBaseValues, isFalse);
+      expect(p.sequenceStepCount, 0);
+      expect(p.currentSchemeName, '方案 1');
+    });
+
+    test('重命名/另存为/删除', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.saveCurrentAsNewScheme(); // 方案 1（当前）
+
+      p.renameScheme('方案 1', 'TA1 大坯');
+      expect(p.schemes.first.name, 'TA1 大坯');
+      expect(p.currentSchemeName, 'TA1 大坯');
+
+      p.duplicateScheme('TA1 大坯'); // 复制（"方案 1"已被改名，编号从 1 重新计）
+      expect(p.schemes.length, 2);
+      expect(p.schemes[1].name, '方案 1');
+      expect(p.schemes[1].sideOrDiameter, 600);
+      expect(p.currentSchemeName, 'TA1 大坯'); // 复制不影响当前
+
+      p.deleteScheme('方案 1');
+      expect(p.schemes.length, 1);
+      p.deleteScheme('TA1 大坯');
+      expect(p.schemes, isEmpty);
+      expect(p.currentSchemeName, isNull);
+    });
+
+    test('空名与重名重命名被忽略', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.saveCurrentAsNewScheme();
+      p.renameScheme('方案 1', '   ');
+      expect(p.schemes.first.name, '方案 1');
+      p.renameScheme('方案 1', '方案 1');
+      expect(p.schemes.first.name, '方案 1');
+    });
+
+    test('方案持久化：保存后重新加载仍存在', () async {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      p.saveCurrentAsNewScheme();
+      await p.loadSettings(); // 重新加载
+      expect(p.schemes.length, 1);
+      expect(p.schemes.first.name, '方案 1');
+      expect(p.schemes.first.sideOrDiameter, 600);
+      expect(p.schemes.first.steps.length, 1);
+      expect(p.currentSchemeName, isNull); // 重启后无当前方案
+    });
+
+    test('牌号已删除时载入回退自定义密度', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.saveCurrentAsNewScheme(); // 方案 1（TA1 / 4.51）
+      p.removeAlloyGrade('TA1');
+      p.loadScheme('方案 1');
+      expect(p.isCustomGrade, isTrue);
+      expect(p.density, closeTo(4.51, 1e-9));
+    });
+  });
 }

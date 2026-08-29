@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'app_settings.dart';
 import 'base_params.dart';
+import 'calculation_scheme.dart';
 import 'forge_types.dart';
 import 'sequence.dart';
 import 'settings_storage.dart';
@@ -17,6 +19,15 @@ class ForgingProvider extends ChangeNotifier {
   late final SequenceController seq = SequenceController(base);
   final AppSettings settings = AppSettings();
   final SettingsStorage storage = SettingsStorage();
+
+  // ==================== 计算方案 ====================
+
+  List<CalculationScheme> _schemes = [];
+  String? _currentSchemeName;
+
+  List<CalculationScheme> get schemes => List.unmodifiable(_schemes);
+  String? get currentSchemeName => _currentSchemeName;
+  bool get hasCurrentScheme => _currentSchemeName != null;
 
   // ==================== Undo / Redo ====================
 
@@ -35,6 +46,7 @@ class ForgingProvider extends ChangeNotifier {
     _redoStack.add(_capture());
     _apply(_undoStack.removeLast());
     _persistAll();
+    _syncCurrentScheme();
     notifyListeners();
   }
 
@@ -43,6 +55,7 @@ class ForgingProvider extends ChangeNotifier {
     _undoStack.add(_capture());
     _apply(_redoStack.removeLast());
     _persistAll();
+    _syncCurrentScheme();
     notifyListeners();
   }
 
@@ -76,6 +89,7 @@ class ForgingProvider extends ChangeNotifier {
     gradeName: settings.alloyGradeName,
     alloyGrades: List.of(settings.alloyGrades),
     steps: [for (final s in seq.steps) (s.isSquare, s.area)],
+    currentSchemeName: _currentSchemeName,
   );
 
   void _apply(_StateSnapshot s) {
@@ -92,6 +106,7 @@ class ForgingProvider extends ChangeNotifier {
       ..alloyGradeName = s.gradeName
       ..alloyGrades = List.of(s.alloyGrades);
     seq.replaceAll(s.steps);
+    _currentSchemeName = s.currentSchemeName;
   }
 
   void _clearHistory() {
@@ -172,6 +187,8 @@ class ForgingProvider extends ChangeNotifier {
     base.recalculatePassive(settings.density);
     seq.replaceAll(base.volume > 0 ? data.seqSteps : const []);
     settings.loaded = true;
+    _schemes = List.of(data.schemes);
+    _currentSchemeName = null;
     _clearHistory();
     notifyListeners();
   }
@@ -350,11 +367,12 @@ class ForgingProvider extends ChangeNotifier {
 
   // ==================== 变更封装 ====================
 
-  /// 计算类变更：入撤销栈 → 执行 → 持久化全部相关数据 → 通知。
+  /// 计算类变更：入撤销栈 → 执行 → 持久化全部相关数据 → 实时写回当前方案 → 通知。
   void _mutateCalc(String key, void Function() fn) {
     _pushUndo(key);
     fn();
     _persistAll();
+    _syncCurrentScheme();
     notifyListeners();
   }
 
@@ -363,6 +381,7 @@ class ForgingProvider extends ChangeNotifier {
     _pushUndo(key);
     fn();
     storage.saveSeqSteps(seq);
+    _syncCurrentScheme();
     notifyListeners();
   }
 
@@ -370,6 +389,136 @@ class ForgingProvider extends ChangeNotifier {
     storage.saveBase(base);
     storage.saveSettings(settings);
     storage.saveSeqSteps(seq);
+  }
+
+  // ==================== 计算方案 ====================
+
+  /// 编辑实时写回：当前方案存在时，把当前计算状态同步进方案列表并落盘。
+  void _syncCurrentScheme() {
+    final name = _currentSchemeName;
+    if (name == null) return;
+    final idx = _schemes.indexWhere((s) => s.name == name);
+    if (idx < 0) return;
+    _schemes[idx] = _schemeFromCurrent(name);
+    storage.saveSchemes(_schemes);
+  }
+
+  CalculationScheme _schemeFromCurrent(String name) => CalculationScheme(
+    name: name,
+    weight: base.weight,
+    sideOrDiameter: base.sideOrDiameter,
+    length: base.length,
+    shapeType: base.shapeType,
+    modOrder: List.of(base.modOrder),
+    steps: [for (final s in seq.steps) (s.isSquare, s.area)],
+    gradeName: settings.alloyGradeName,
+    density: settings.density,
+  );
+
+  /// 下一个自动递增名："方案 N"（取现有编号最大值 + 1）。
+  String _nextSchemeName() {
+    var maxN = 0;
+    for (final s in _schemes) {
+      final m = RegExp(r'^方案 (\d+)$').firstMatch(s.name);
+      if (m != null) maxN = math.max(maxN, int.parse(m.group(1)!));
+    }
+    return '方案 ${maxN + 1}';
+  }
+
+  /// 载入方案：恢复毛坯/序列/牌号，成为当前方案（可撤销）。
+  void loadScheme(String name) {
+    final scheme = _schemes.where((s) => s.name == name).firstOrNull;
+    if (scheme == null) return;
+    _mutateCalc('scheme:load', () {
+      base.weight = scheme.weight;
+      base.sideOrDiameter = scheme.sideOrDiameter;
+      base.length = scheme.length;
+      base.shapeType = scheme.shapeType;
+      base.modOrder
+        ..clear()
+        ..addAll(scheme.modOrder);
+      // 牌号不存在时回退"自定义"，密度用方案内保存值
+      final grade = settings.alloyGrades
+          .where((g) => g.name == scheme.gradeName)
+          .firstOrNull;
+      settings.applyDensity(grade?.name ?? '自定义', scheme.density);
+      seq.replaceAll(base.volume > 0 ? scheme.steps : const []);
+      _currentSchemeName = name;
+    });
+  }
+
+  /// 把当前计算内容保存为一个新方案（自动命名，成为当前方案）。
+  void saveCurrentAsNewScheme() {
+    final name = _nextSchemeName();
+    _mutateCalc('scheme:create', () {
+      _schemes.add(_schemeFromCurrent(name));
+      _currentSchemeName = name;
+    });
+  }
+
+  /// 新建空白方案并切换过去（清空工作区，之后编辑实时写回该方案）。
+  void createBlankScheme() {
+    final name = _nextSchemeName();
+    _mutateCalc('scheme:create', () {
+      base.weight = 0;
+      base.sideOrDiameter = 0;
+      base.length = 0;
+      base.shapeType = ShapeType.square;
+      base.modOrder
+        ..clear()
+        ..addAll([ParamType.side, ParamType.length, ParamType.weight]);
+      settings.applyDensity(
+        kDefaultAlloyGrades.first.name,
+        kDefaultAlloyGrades.first.density,
+      );
+      seq.replaceAll(const []);
+      _schemes.add(
+        CalculationScheme(
+          name: name,
+          weight: 0,
+          sideOrDiameter: 0,
+          length: 0,
+          shapeType: ShapeType.square,
+          modOrder: const [ParamType.side, ParamType.length, ParamType.weight],
+          steps: const [],
+          gradeName: kDefaultAlloyGrades.first.name,
+          density: kDefaultAlloyGrades.first.density,
+        ),
+      );
+      _currentSchemeName = name;
+    });
+  }
+
+  /// 重命名方案（重名或空名忽略；当前方案同步改名）。
+  void renameScheme(String oldName, String newName) {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || trimmed == oldName) return;
+    if (_schemes.any((s) => s.name == trimmed)) return;
+    final idx = _schemes.indexWhere((s) => s.name == oldName);
+    if (idx < 0) return;
+    _schemes[idx] = _schemes[idx].renamed(trimmed);
+    if (_currentSchemeName == oldName) _currentSchemeName = trimmed;
+    storage.saveSchemes(_schemes);
+    notifyListeners();
+  }
+
+  /// 删除方案（当前方案被删则取消当前标记）。
+  void deleteScheme(String name) {
+    final idx = _schemes.indexWhere((s) => s.name == name);
+    if (idx < 0) return;
+    _schemes.removeAt(idx);
+    if (_currentSchemeName == name) _currentSchemeName = null;
+    storage.saveSchemes(_schemes);
+    notifyListeners();
+  }
+
+  /// 复制方案为新方案（长按"另存为"，自动命名，不影响当前方案）。
+  void duplicateScheme(String name) {
+    final idx = _schemes.indexWhere((s) => s.name == name);
+    if (idx < 0) return;
+    _schemes.add(_schemes[idx].renamed(_nextSchemeName()));
+    storage.saveSchemes(_schemes);
+    notifyListeners();
   }
 }
 
@@ -385,6 +534,7 @@ class _StateSnapshot {
     required this.gradeName,
     required this.alloyGrades,
     required this.steps,
+    required this.currentSchemeName,
   });
 
   final double weight;
@@ -396,4 +546,5 @@ class _StateSnapshot {
   final String gradeName;
   final List<AlloyGrade> alloyGrades;
   final List<(bool, double)> steps;
+  final String? currentSchemeName;
 }

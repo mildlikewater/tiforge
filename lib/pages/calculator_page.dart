@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
 import '../widgets/matrix_panel.dart';
+import '../widgets/scheme_drawer.dart';
 import '../widgets/sequence_panel.dart';
 
 class CalculatorPage extends StatelessWidget {
@@ -18,7 +19,14 @@ class CalculatorPage extends StatelessWidget {
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('TiForge'),
+          // 左上角书签按钮：打开计算方案抽屉（替代原"TiForge"标题）
+          leading: Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.bookmark_outline),
+              tooltip: '计算方案',
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
           actions: [
             PopupMenuButton<String>(
               tooltip: '选择牌号',
@@ -88,6 +96,7 @@ class CalculatorPage extends StatelessWidget {
             ),
           ],
         ),
+        drawer: const SchemeDrawer(),
         body: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             kSpace16,
