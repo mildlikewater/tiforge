@@ -11,7 +11,9 @@ class FloatingNavItem {
 }
 
 /// 悬浮胶囊底部导航：类似液态玻璃的横向圆角矩形，
-/// 浮动于屏幕最底部并留出间隙，内含若干选项，选中项带滑动指示器。
+/// 宽度为屏幕 1/2、水平居中，浮动于屏幕最底部并留出间隙。
+/// 内含若干选项，选中项带滑动指示器；指示器与外圈统一内缩，
+/// 圆弧与外圈同心。
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
     super.key,
@@ -24,21 +26,32 @@ class FloatingNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// 单个选项宽度（自适应内容宽度 = 选项数 × 宽度 + 内边距）。
-  static const double itemWidth = 76;
+  /// 胶囊高度（外圈圆角取半高，呈全圆头）。
   static const double barHeight = 56;
+
+  /// 胶囊与屏幕底边的间隙。
   static const double bottomGap = 12;
+
+  /// 外圈圆角（= barHeight / 2，全圆头）。
   static const double radius = 28;
+
+  /// 指示器相对外圈的统一内缩量（保证圆弧同心，越小越贴近外圈）。
+  static const double indicatorInset = 4;
+
+  /// 胶囊宽度占屏幕宽度的比例（1/2，居中）。
+  static const double capsuleWidthRatio = 0.5;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final capsuleWidth = MediaQuery.sizeOf(context).width * capsuleWidthRatio;
+    final itemWidth = capsuleWidth / items.length;
 
     // 固定总高度：Scaffold 需要以此确定 bottomNavigationBar 槽位高度，
-    // 避免 SafeArea/Center 在宽松约束下扩展到整屏（会把 bar 高度注入 body 的
-    // MediaQuery，导致内容被压缩）。
+    // 避免内部 Align/Container 在宽松约束下扩展到整屏（会把 bar 高度注入
+    // body 的 MediaQuery，导致内容被压缩）。
     return SizedBox(
       height: bottomInset + bottomGap + barHeight,
       width: double.infinity,
@@ -47,11 +60,13 @@ class FloatingNavBar extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.only(bottom: bottomInset + bottomGap),
           child: Container(
+            width: capsuleWidth,
+            height: barHeight,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
               boxShadow: [
                 BoxShadow(
-                  color: cs.shadow.withValues(alpha: isDark ? 0.45 : 0.18),
+                  color: cs.shadow.withValues(alpha: isDark ? 0.5 : 0.2),
                   blurRadius: 24,
                   offset: const Offset(0, 10),
                 ),
@@ -60,23 +75,23 @@ class FloatingNavBar extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
                 child: Container(
-                  height: barHeight,
                   decoration: BoxDecoration(
+                    // 高透明度 + 强模糊，呈现更接近液态玻璃的透亮质感
                     color: isDark
-                        ? cs.surfaceContainerHigh.withValues(alpha: 0.62)
-                        : cs.surface.withValues(alpha: 0.72),
+                        ? cs.surfaceContainerHigh.withValues(alpha: 0.5)
+                        : cs.surfaceContainerHighest.withValues(alpha: 0.4),
                     border: Border.all(
                       color: isDark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : cs.outlineVariant.withValues(alpha: 0.5),
+                          ? Colors.white.withValues(alpha: 0.2)
+                          : cs.outlineVariant.withValues(alpha: 0.55),
                       width: 0.8,
                     ),
                   ),
                   child: Stack(
                     children: [
-                      // 滑动指示器：整块圆角胶囊，随选中项左右滑动
+                      // 滑动指示器：与外圈统一内缩（同心弧），随选中项左右滑动
                       AnimatedAlign(
                         duration: const Duration(milliseconds: 350),
                         curve: Curves.easeOutCubic,
@@ -84,22 +99,28 @@ class FloatingNavBar extends StatelessWidget {
                           selectedIndex,
                           items.length,
                         ),
-                        child: Container(
+                        child: SizedBox(
                           width: itemWidth,
-                          height: barHeight - 12,
-                          decoration: BoxDecoration(
-                            color: cs.primary.withValues(
-                              alpha: isDark ? 0.32 : 0.16,
+                          height: barHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.all(indicatorInset),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: cs.primary.withValues(
+                                  alpha: isDark ? 0.32 : 0.18,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  radius - indicatorInset,
+                                ),
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(radius - 4),
                           ),
                         ),
                       ),
                       Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           for (var i = 0; i < items.length; i++)
-                            _item(context, i),
+                            Expanded(child: _item(context, i)),
                         ],
                       ),
                     ],
@@ -125,7 +146,6 @@ class FloatingNavBar extends StatelessWidget {
         onSelected(index);
       },
       child: SizedBox(
-        width: itemWidth,
         height: barHeight,
         child: Column(
           mainAxisSize: MainAxisSize.min,
