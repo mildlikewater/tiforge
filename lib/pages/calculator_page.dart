@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
 import '../widgets/matrix_panel.dart';
-import '../widgets/scheme_drawer.dart';
 import '../widgets/sequence_panel.dart';
 
 class CalculatorPage extends StatelessWidget {
-  const CalculatorPage({super.key});
+  const CalculatorPage({super.key, required this.onOpenSchemes});
+
+  /// 点击左上角"计算方案"时由外层 AppShell 打开方案侧边栏。
+  final VoidCallback onOpenSchemes;
 
   @override
   Widget build(BuildContext context) {
@@ -19,12 +21,40 @@ class CalculatorPage extends StatelessWidget {
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       child: Scaffold(
         appBar: AppBar(
-          // 左上角书签按钮：打开计算方案抽屉（替代原"TiForge"标题）
-          leading: Builder(
-            builder: (context) => IconButton(
-              icon: const Icon(Icons.bookmark_outline),
-              tooltip: '计算方案',
-              onPressed: () => Scaffold.of(context).openDrawer(),
+          // 左上角：书签图标 + "计算方案"，点击打开方案侧边栏
+          // （leading 槽位仅约 40px 宽，放不下图标+文字，故置于 title 左对齐）
+          centerTitle: false,
+          title: Builder(
+            builder: (context) => Tooltip(
+              message: '计算方案',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(kRadius12),
+                onTap: onOpenSchemes,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kSpace8,
+                    vertical: kSpace6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.bookmark_outline, size: 20),
+                      const SizedBox(width: kSpace4),
+                      Text(
+                        '计算方案',
+                        style: TextStyle(
+                          // 与右上角牌号文字保持一致（titleLarge）
+                          fontSize:
+                              Theme.of(context).textTheme.titleLarge?.fontSize ??
+                              22,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           actions: [
@@ -96,7 +126,6 @@ class CalculatorPage extends StatelessWidget {
             ),
           ],
         ),
-        drawer: const SchemeDrawer(),
         body: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             kSpace16,

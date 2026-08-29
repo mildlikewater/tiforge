@@ -78,16 +78,12 @@ class FloatingNavBar extends StatelessWidget {
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
                   decoration: BoxDecoration(
-                    // 高透明度 + 强模糊，呈现更接近液态玻璃的透亮质感
+                    // 高透明度 + 模糊，呈现接近液态玻璃的透亮质感。
+                    // 不使用 Border.all：细边框在圆角裁剪处会被切掉一半，
+                    // 叠加模糊抗锯齿后出现不连续轮廓（深色模式更明显）。
                     color: isDark
-                        ? cs.surfaceContainerHigh.withValues(alpha: 0.5)
-                        : cs.surfaceContainerHighest.withValues(alpha: 0.4),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.2)
-                          : cs.outlineVariant.withValues(alpha: 0.55),
-                      width: 0.8,
-                    ),
+                        ? cs.surfaceContainerHigh.withValues(alpha: 0.3)
+                        : cs.surfaceContainerHighest.withValues(alpha: 0.2),
                   ),
                   child: Stack(
                     children: [

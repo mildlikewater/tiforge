@@ -254,10 +254,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('暂无方案'), findsOneWidget);
 
-    // 保存当前为新方案 → 抽屉自动关闭
+    // 保存当前为新方案 → 抽屉自动关闭（AppBar 上的"计算方案"仍在，用列表内容消失判定）
     await tester.tap(find.byIcon(Icons.save_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('计算方案'), findsNothing);
+    expect(find.text('暂无方案'), findsNothing);
+    expect(find.text('方案 1'), findsNothing);
 
     // 重新打开，看到"方案 1"
     await tester.tap(find.byTooltip('计算方案'));
