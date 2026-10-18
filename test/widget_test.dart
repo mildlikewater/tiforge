@@ -31,7 +31,7 @@ Future<void> _tapKeypadBackspace(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
       of: find.byType(NumberKeypad),
-      matching: find.byIcon(Icons.backspace_outlined),
+      matching: find.byIcon(Icons.arrow_back),
     ),
   );
   await tester.pump();
@@ -263,7 +263,7 @@ void main() {
         },
         {
           's': 'ring',
-          'v': [846.3, 507.8, 1000.0],
+          'v': [507.8, 846.3, 1000.0],
           'o': [0, 1, 2],
         },
       ]),
@@ -725,7 +725,7 @@ void main() {
         .ancestor(
           of: find.descendant(
             of: find.byType(NumberKeypad),
-            matching: find.byIcon(Icons.backspace_outlined),
+            matching: find.byIcon(Icons.arrow_back),
           ),
           matching: find.byType(Material),
         )
@@ -742,13 +742,25 @@ void main() {
     final zeroRect = tester.getRect(zeroBtn);
     final backspaceRect = tester.getRect(backspaceBtn);
     final checkRect = tester.getRect(checkBtn);
+    final nineBtn = find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(NumberKeypad),
+            matching: find.text('9'),
+          ),
+          matching: find.byType(Material),
+        )
+        .first;
+    final nineRect = tester.getRect(nineBtn);
     // 内边距 8×2 + 两个 6 的间隔，剩余宽度三等分
     final cellWidth = (keypadRect.width - 28) / 3;
     expect(zeroRect.width, closeTo(cellWidth, 3));
     expect(backspaceRect.width, closeTo(cellWidth, 3));
     expect(checkRect.width, closeTo(cellWidth, 3));
-    expect(backspaceRect.height, closeTo(zeroRect.height, 1));
-    expect(checkRect.height, closeTo(zeroRect.height, 1));
+    // 最后一行与数字行同高
+    expect(zeroRect.height, closeTo(nineRect.height, 1));
+    expect(backspaceRect.height, closeTo(nineRect.height, 1));
+    expect(checkRect.height, closeTo(nineRect.height, 1));
     expect(backspaceRect.right, lessThanOrEqualTo(checkRect.left));
 
     // 输入 7、0、0 -> 替换全选内容为 700

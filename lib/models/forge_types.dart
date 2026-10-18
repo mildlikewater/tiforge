@@ -11,7 +11,7 @@ enum StepShape {
   square('方坯', ['边长', '长度']),
   round('圆坯', ['直径', '长度']),
   plate('板坯', ['长', '宽', '高']),
-  ring('环/管', ['外径', '内径', '高']),
+  ring('环/管', ['内径', '外径', '高']),
   stepped('台阶', ['直径1', '长度1', '直径2', '长度2']);
 
   const StepShape(this.label, this.fieldLabels);

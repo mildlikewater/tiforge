@@ -330,7 +330,38 @@ void main() {
       expect(s.height, closeTo(1000, 1e-9));
       expect(s.inner / s.outer, closeTo(0.6, 1e-9));
       expect(s.volume, closeTo(p.volume, 1e-3));
-      expect(p.sequenceStepFieldLabel(0, 1), '内径');
+      // 参数从左到右：内径、外径、高
+      expect(p.sequenceStepFieldLabel(0, 0), '内径');
+      expect(p.sequenceStepFieldLabel(0, 1), '外径');
+      expect(p.sequenceStepFieldLabel(0, 2), '高');
+    });
+
+    test('从左到右依次输入内径/外径/高均生效', () {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      p.setSequenceStepShape(0, StepShape.ring);
+      final s = ringStep(p, 0);
+      final volume = p.volume;
+
+      // 先输入最左侧的内径（远小于当前外径，不会被忽略）
+      expect(p.setSequenceStepField(0, 0, 300), isTrue);
+      expect(s.inner, closeTo(300, 1e-9));
+      expect(s.volume, closeTo(volume, 1e-3));
+
+      expect(p.setSequenceStepField(0, 1, 900), isTrue);
+      expect(s.outer, closeTo(900, 1e-9));
+      expect(s.volume, closeTo(volume, 1e-3));
+
+      expect(p.setSequenceStepField(0, 2, 800), isTrue);
+      expect(s.height, closeTo(800, 1e-9));
+      expect(s.volume, closeTo(volume, 1e-3));
+      // 最后改高度 → 被动项变为最早输入的内径
+      expect(
+        s.inner,
+        closeTo(math.sqrt(900 * 900 - 4 * volume / (math.pi * 800)), 1e-6),
+      );
     });
 
     test('内径 ≥ 外径被忽略', () {
@@ -342,23 +373,24 @@ void main() {
       final s = ringStep(p, 0);
       final before = s.inner;
 
-      expect(p.setSequenceStepField(0, 1, s.outer * 1.2), isFalse);
+      expect(p.setSequenceStepField(0, 0, s.outer * 1.2), isFalse);
       expect(s.inner, closeTo(before, 1e-12));
       expect(s.volume, closeTo(p.volume, 1e-3));
     });
 
-    test('高度过小无法推出内径时忽略输入', () {
+    test('外径小于内径时忽略输入', () {
       final p = ForgingProvider();
       p.setSideOrDiameter(600);
       p.setLength(1000);
       p.addSequenceStep();
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
-      final before = s.height;
+      final beforeOuter = s.outer;
+      final beforeHeight = s.height;
 
-      // 高度压得太薄，4V/(πH) 超过外径平方 → 无法配平
-      expect(p.setSequenceStepField(0, 2, 10), isFalse);
-      expect(s.height, closeTo(before, 1e-12));
+      expect(p.setSequenceStepField(0, 1, s.inner * 0.5), isFalse);
+      expect(s.outer, closeTo(beforeOuter, 1e-12));
+      expect(s.height, closeTo(beforeHeight, 1e-12));
     });
 
     test('内径允许为 0（退化为实心圆盘）', () {
@@ -369,7 +401,7 @@ void main() {
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
 
-      expect(p.setSequenceStepField(0, 1, 0), isTrue);
+      expect(p.setSequenceStepField(0, 0, 0), isTrue);
       expect(s.inner, 0);
       expect(s.volume, closeTo(p.volume, 1e-3));
     });
@@ -383,7 +415,7 @@ void main() {
       final s = ringStep(p, 0);
 
       // 先改外径 → 被动为高度
-      p.setSequenceStepField(0, 0, 1000);
+      p.setSequenceStepField(0, 1, 1000);
       expect(s.outer, closeTo(1000, 1e-9));
       expect(s.volume, closeTo(p.volume, 1e-3));
 
@@ -713,6 +745,30 @@ void main() {
       expect(areaAt(p, 0), closeTo(250000, 1e-6));
       expect(areaAt(p, 1), closeTo(400000, 1e-6));
     });
+
+    test('旧版本环/管尺寸顺序（外径在前）自动迁移', () async {
+      SharedPreferences.setMockInitialValues({
+        'baseSide': 600.0,
+        'baseLength': 1000.0,
+        'baseWeight': 1623.6,
+        'baseShape': 'square',
+        'seqSteps': jsonEncode([
+          {
+            's': 'ring',
+            'v': [846.28, 507.77, 1000.0],
+            'o': [0, 1, 2],
+          },
+        ]),
+      });
+      final p = ForgingProvider();
+      await p.loadSettings();
+
+      final s = ringStep(p, 0);
+      expect(s.inner, closeTo(507.77, 1e-6));
+      expect(s.outer, closeTo(846.28, 1e-6));
+      expect(p.sequenceStepFieldLabel(0, 0), '内径');
+      expect(s.volume, closeTo(p.volume, 1e-3));
+    });
   });
 
   group('高径比', () {
@@ -827,7 +883,7 @@ void main() {
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
 
-      expect(p.setSequenceStepField(0, 1, s.outer * 1.5), isFalse);
+      expect(p.setSequenceStepField(0, 0, s.outer * 1.5), isFalse);
       // 撤销应回到形状切换前的方坯卡片，说明失败修改没有入栈
       p.undo();
       expect(p.sequenceStepShape(0), StepShape.square);

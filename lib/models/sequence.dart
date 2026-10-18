@@ -36,6 +36,13 @@ class StepSnapshot {
       if (e is! num || !e.isFinite || e < 0) return null;
       values.add(e.toDouble());
     }
+    // 兼容旧版本：环/管尺寸曾按 [外径, 内径, 高] 保存，现为 [内径, 外径, 高]。
+    // 外径必大于内径，据此判断旧顺序并交换。
+    if (shape == StepShape.ring && values[0] > values[1]) {
+      final outer = values[0];
+      values[0] = values[1];
+      values[1] = outer;
+    }
     var order = List<int>.generate(shape.fieldCount, (i) => i);
     final rawOrder = raw['o'];
     if (rawOrder is List && rawOrder.length == shape.fieldCount) {
@@ -188,12 +195,12 @@ sealed class SequenceStep {
           id: id,
         );
       case StepShape.ring:
-        if (!_validDim(v[0]) || v[1] < 0 || v[1] >= v[0] || !_validDim(v[2])) {
+        if (!_validDim(v[1]) || v[0] < 0 || v[0] >= v[1] || !_validDim(v[2])) {
           return null;
         }
         return RingStep(
-          outer: v[0],
-          inner: v[1],
+          inner: v[0],
+          outer: v[1],
           height: v[2],
           modOrder: s.modOrder,
           id: id,
@@ -342,18 +349,21 @@ final class PlateStep extends SequenceStep {
   }
 }
 
-/// 环 / 管（外径、内径、高；高很长时即为管）。
+/// 环 / 管（内径、外径、高；高很长时即为管）。
+///
+/// 尺寸从左到右为内径、外径、高：用户习惯从最左侧开始输入，内径先输入
+/// 可以避免"外径小于当前内径"被忽略的问题。
 final class RingStep extends SequenceStep {
   RingStep({
-    required this.outer,
     required this.inner,
+    required this.outer,
     required this.height,
     super.id,
     super.modOrder,
   });
 
-  double outer;
   double inner;
+  double outer;
   double height;
 
   @override
@@ -368,22 +378,22 @@ final class RingStep extends SequenceStep {
 
   @override
   double fieldValue(int index) => switch (index) {
-    0 => outer,
-    1 => inner,
+    0 => inner,
+    1 => outer,
     _ => height,
   };
 
   @override
   double minForField(int index) =>
-      index == 1 ? 0 : SequenceStep.minDimension;
+      index == 0 ? 0 : SequenceStep.minDimension;
 
   @override
   void setFieldRaw(int index, double value) {
     switch (index) {
       case 0:
-        outer = value;
-      case 1:
         inner = value;
+      case 1:
+        outer = value;
       default:
         height = value;
     }
@@ -394,13 +404,13 @@ final class RingStep extends SequenceStep {
     switch (modOrder.last) {
       case 0:
         if (height <= 0) return null;
-        final squared = inner * inner + 4 * volume / (math.pi * height);
-        if (squared <= 0) return null;
+        final squared = outer * outer - 4 * volume / (math.pi * height);
+        if (squared < 0) return null;
         return math.sqrt(squared);
       case 1:
         if (height <= 0) return null;
-        final squared = outer * outer - 4 * volume / (math.pi * height);
-        if (squared < 0) return null;
+        final squared = inner * inner + 4 * volume / (math.pi * height);
+        if (squared <= 0) return null;
         return math.sqrt(squared);
       default:
         final ring = outer * outer - inner * inner;

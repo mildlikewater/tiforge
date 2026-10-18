@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// 本软件自带数字小键盘：3 列 4 排，包含 0-9、红色退格与绿色对号。
-/// 按计算器习惯排列（数字从下往上增大），底部一行为 0 / 退格 / 对号三格等宽。
+/// 按计算器习惯排列（数字从下往上增大），底部一行为 0 / 退格 / 对号三格等宽等高。
 class NumberKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
@@ -23,57 +23,68 @@ class NumberKeypad extends StatelessWidget {
       elevation: 12,
       borderRadius: BorderRadius.circular(16),
       color: cs.surfaceContainerHighest.withAlpha(255),
+      // 底部少留 2：最后一行自带 6 的行间距，使四行格子等高且四周留白均匀。
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
         child: Column(
           children: [
             _digitRow(cs, const ['7', '8', '9']),
             _digitRow(cs, const ['4', '5', '6']),
             _digitRow(cs, const ['1', '2', '3']),
-            const SizedBox(height: 6),
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(child: _digitButton(cs, '0')),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _actionButton(
-                      color: Colors.red.shade600,
-                      icon: Icons.backspace_outlined,
-                      iconSize: 24,
-                      onTap: onBackspace,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _actionButton(
-                      color: Colors.green.shade600,
-                      icon: Icons.check_rounded,
-                      iconSize: 30,
-                      onTap: onConfirm,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _bottomRow(cs),
           ],
         ),
       ),
     );
   }
 
-  Widget _digitRow(ColorScheme cs, List<String> digits) {
+  /// 一行按键：高度均分，底部留 6 的行间距。
+  Widget _row(Widget child) {
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Row(
-          children: [
-            for (var i = 0; i < digits.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(child: _digitButton(cs, digits[i])),
-            ],
+        child: child,
+      ),
+    );
+  }
+
+  Widget _digitRow(ColorScheme cs, List<String> digits) {
+    return _row(
+      Row(
+        children: [
+          for (var i = 0; i < digits.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(child: _digitButton(cs, digits[i])),
           ],
-        ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomRow(ColorScheme cs) {
+    return _row(
+      Row(
+        children: [
+          Expanded(child: _digitButton(cs, '0')),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _actionButton(
+              color: Colors.red.shade600,
+              icon: Icons.arrow_back,
+              iconSize: 26,
+              onTap: onBackspace,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _actionButton(
+              color: Colors.green.shade600,
+              icon: Icons.check_rounded,
+              iconSize: 30,
+              onTap: onConfirm,
+            ),
+          ),
+        ],
       ),
     );
   }
