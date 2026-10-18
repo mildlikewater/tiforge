@@ -447,6 +447,29 @@ class ForgingProvider extends ChangeNotifier {
     ];
   }
 
+  /// 截至最后一张卡的累计损耗率（0~1）。
+  double get cumulativeLoss => seq.cumulativeLoss;
+
+  /// 成品净重（最后一张卡的体积 × 密度）；无卡片时即毛坯重量。
+  double get netWeightKg => seq.finalVolume * density * 1e-6;
+
+  /// 某张卡的损耗百分比（0~50）。
+  double sequenceStepLossPercent(int index) =>
+      (seq.stepAt(index)?.lossRate ?? 0) * 100;
+
+  /// 设置某张卡的损耗百分比（0~50），并重新配平本卡与下游卡片。
+  StepEditResult setSequenceStepLoss(int index, double percent) {
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) {
+      return StepEditResult.invalidValue;
+    }
+    if (!percent.isFinite) return StepEditResult.invalidValue;
+    final before = _capture();
+    final result = seq.setLossPercent(index, percent);
+    if (result != StepEditResult.ok) return result;
+    _commitSeq('seq:$index:loss', before);
+    return result;
+  }
+
   void addSequenceStep() {
     if (!base.hasBaseValues) return;
     _mutateSeq('seq:add', () {

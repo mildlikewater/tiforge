@@ -66,7 +66,10 @@ Future<void> _enterBase(WidgetTester tester) async {
 }
 
 Future<void> _addCard(WidgetTester tester) async {
-  await tester.tap(find.text('新增一步'));
+  final button = find.text('新增一步');
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
   await tester.pumpAndSettle();
 }
 
@@ -1172,6 +1175,42 @@ void main() {
     expect(find.text('断面 849×424'), findsOneWidget);
     expect(find.text('壁厚 169 mm'), findsOneWidget);
     expect(find.text('总长 1000 mm'), findsOneWidget);
+  });
+
+  testWidgets('loss field updates card volume and summary', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final lossField = find.widgetWithText(DragNumberField, '损耗');
+    await tester.ensureVisible(lossField);
+    await tester.pumpAndSettle();
+    await tester.tap(lossField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '5');
+
+    expect(
+      find.descendant(of: lossField, matching: find.text('5')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('累计损耗 5.0%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(DragNumberField, '长度'),
+        matching: find.text('950'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('keypad decimal input keeps one decimal place', (

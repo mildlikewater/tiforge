@@ -652,6 +652,122 @@ void main() {
     });
   });
 
+  group('单卡损耗', () {
+    ForgingProvider baseProvider() {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      return p;
+    }
+
+    test('损耗从本卡开始累计扣除：截面积不变、长度变短', () {
+      final p = baseProvider();
+      final volume = p.volume;
+
+      expect(p.sequenceStepLossPercent(0), 0);
+      expect(p.setSequenceStepLoss(0, 2), StepEditResult.ok);
+
+      expect(p.sequenceStepLossPercent(0), 2);
+      expect(volumeAt(p, 0), closeTo(volume * 0.98, 1e-3));
+      expect(areaAt(p, 0), closeTo(360000, 1e-6));
+      expect(squareStep(p, 0).length, closeTo(980, 1e-6));
+      expect(p.cumulativeLoss, closeTo(0.02, 1e-9));
+    });
+
+    test('下游卡片按损耗链累进重算', () {
+      final p = baseProvider();
+      p.addSequenceStep();
+      final volume = p.volume;
+
+      p.setSequenceStepLoss(0, 10);
+      expect(volumeAt(p, 0), closeTo(volume * 0.9, 1e-3));
+      expect(volumeAt(p, 1), closeTo(volume * 0.9, 1e-3));
+      expect(squareStep(p, 1).length, closeTo(900, 1e-6));
+
+      p.setSequenceStepLoss(1, 10);
+      expect(volumeAt(p, 1), closeTo(volume * 0.81, 1e-3));
+      expect(squareStep(p, 1).length, closeTo(810, 1e-6));
+      expect(p.cumulativeLoss, closeTo(0.19, 1e-9));
+    });
+
+    test('新增卡片默认无损耗，体积等于上一张', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 10);
+      p.addSequenceStep();
+
+      expect(p.sequenceStepLossPercent(1), 0);
+      expect(volumeAt(p, 1), closeTo(volumeAt(p, 0), 1e-3));
+      expect(areaAt(p, 1), closeTo(areaAt(p, 0), 1e-6));
+    });
+
+    test('删除卡片后下游按新的损耗链重算', () {
+      final p = baseProvider();
+      p.addSequenceStep();
+      p.addSequenceStep();
+      p.setSequenceStepLoss(0, 10);
+      p.setSequenceStepLoss(1, 10);
+      final volume = p.volume;
+
+      p.removeSequenceStep(0);
+      expect(p.sequenceStepCount, 2);
+      expect(volumeAt(p, 0), closeTo(volume * 0.9, 1e-3));
+      expect(volumeAt(p, 1), closeTo(volume * 0.9, 1e-3));
+      expect(p.cumulativeLoss, closeTo(0.1, 1e-9));
+    });
+
+    test('毛坯变化后仍按损耗链计算', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 10);
+      p.setSideOrDiameter(700);
+
+      expect(p.volume, closeTo(700 * 700 * 1000, 1e-3));
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.9, 1e-3));
+      expect(areaAt(p, 0), closeTo(700 * 700, 1e-6));
+      expect(squareStep(p, 0).length, closeTo(900, 1e-6));
+    });
+
+    test('损耗持久化', () async {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 5);
+
+      await p.loadSettings();
+      expect(p.sequenceStepLossPercent(0), 5);
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.95, 1e-3));
+    });
+
+    test('损耗可撤销', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 5);
+      expect(p.sequenceStepLossPercent(0), 5);
+
+      p.undo();
+      expect(p.sequenceStepLossPercent(0), 0);
+      p.redo();
+      expect(p.sequenceStepLossPercent(0), 5);
+    });
+
+    test('损耗随计算方案保存与载入', () async {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 5);
+      p.saveCurrentAsNewScheme();
+
+      await p.loadSettings();
+      expect(p.schemes.single.steps.single.lossRate, closeTo(0.05, 1e-12));
+
+      p.loadScheme('方案 1');
+      expect(p.sequenceStepLossPercent(0), 5);
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.95, 1e-3));
+    });
+
+    test('非法损耗百分比被忽略', () {
+      final p = baseProvider();
+      expect(p.setSequenceStepLoss(0, -1), StepEditResult.invalidValue);
+      expect(p.setSequenceStepLoss(0, 51), StepEditResult.invalidValue);
+      expect(p.sequenceStepLossPercent(0), 0);
+    });
+  });
+
   group('牌号管理', () {
     test('默认牌号列表符合要求', () {
       final p = ForgingProvider();

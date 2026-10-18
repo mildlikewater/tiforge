@@ -10,6 +10,7 @@ class StepSnapshot {
     required this.shape,
     required List<double> values,
     required List<int> modOrder,
+    this.lossRate = 0,
   }) : values = List.unmodifiable(values),
        modOrder = List.unmodifiable(modOrder);
 
@@ -19,10 +20,14 @@ class StepSnapshot {
   /// 尺寸修改顺序（最近在前），最后一项为"被动"尺寸。
   final List<int> modOrder;
 
+  /// 本步损耗率（0~0.5 的比例，非百分比）。
+  final double lossRate;
+
   Map<String, Object?> toJson() => {
     's': shape.name,
     'v': values,
     'o': modOrder,
+    'l': lossRate,
   };
 
   static StepSnapshot? fromJson(Object? raw) {
@@ -54,7 +59,16 @@ class StepSnapshot {
       if (parsed.toSet().length != shape.fieldCount) return null;
       order = parsed;
     }
-    return StepSnapshot(shape: shape, values: values, modOrder: order);
+    final rawLoss = raw['l'];
+    final lossRate = rawLoss is num && rawLoss.isFinite
+        ? rawLoss.toDouble().clamp(0.0, 0.99).toDouble()
+        : 0.0;
+    return StepSnapshot(
+      shape: shape,
+      values: values,
+      modOrder: order,
+      lossRate: lossRate,
+    );
   }
 }
 
@@ -75,9 +89,10 @@ enum StepEditResult {
 /// 尺寸参数遵循 LIFO：最近修改的尺寸为"主动"尺寸，[modOrder] 的最后一项
 /// 为"被动"尺寸，由体积守恒自动推导。所有卡片共用毛坯体积。
 sealed class SequenceStep {
-  SequenceStep({int? id, List<int>? modOrder})
+  SequenceStep({int? id, List<int>? modOrder, double lossRate = 0})
     : id = id ?? _nextId++,
-      _modOrder = modOrder == null ? null : List.of(modOrder);
+      _modOrder = modOrder == null ? null : List.of(modOrder),
+      lossRate = lossRate.isFinite ? lossRate.clamp(0.0, 0.99).toDouble() : 0;
 
   static int _nextId = 0;
 
@@ -86,6 +101,9 @@ sealed class SequenceStep {
 
   /// 稳定标识，用于界面删除动画的 Key。
   final int id;
+
+  /// 本步损耗率（0~0.99 比例），会累进到后续卡片的体积。
+  double lossRate;
 
   List<int>? _modOrder;
 
@@ -128,6 +146,7 @@ sealed class SequenceStep {
     shape: shape,
     values: [for (var i = 0; i < fieldCount; i++) fieldValue(i)],
     modOrder: modOrder,
+    lossRate: lossRate,
   );
 
   /// 按快照恢复尺寸与修改顺序。
@@ -138,6 +157,7 @@ sealed class SequenceStep {
     modOrder
       ..clear()
       ..addAll(s.modOrder);
+    lossRate = s.lossRate;
   }
 
   /// 写入尺寸值（不做体积校验）。
@@ -195,6 +215,7 @@ sealed class SequenceStep {
           side: v[0],
           length: v[1],
           modOrder: s.modOrder,
+          lossRate: s.lossRate,
           id: id,
         );
       case StepShape.plate:
@@ -206,6 +227,7 @@ sealed class SequenceStep {
           width: v[1],
           height: v[2],
           modOrder: s.modOrder,
+          lossRate: s.lossRate,
           id: id,
         );
       case StepShape.ring:
@@ -217,6 +239,7 @@ sealed class SequenceStep {
           outer: v[1],
           height: v[2],
           modOrder: s.modOrder,
+          lossRate: s.lossRate,
           id: id,
         );
       case StepShape.stepped:
@@ -232,6 +255,7 @@ sealed class SequenceStep {
           d2: v[2],
           l2: v[3],
           modOrder: s.modOrder,
+          lossRate: s.lossRate,
           id: id,
         );
     }
@@ -248,6 +272,7 @@ final class SquareRoundStep extends SequenceStep {
     required this.length,
     super.id,
     super.modOrder,
+    super.lossRate,
   });
 
   bool isSquare;
@@ -310,6 +335,7 @@ final class PlateStep extends SequenceStep {
     required this.height,
     super.id,
     super.modOrder,
+    super.lossRate,
   });
 
   double length;
@@ -374,6 +400,7 @@ final class RingStep extends SequenceStep {
     required this.height,
     super.id,
     super.modOrder,
+    super.lossRate,
   });
 
   double inner;
@@ -453,6 +480,7 @@ final class SteppedStep extends SequenceStep {
     required this.l2,
     super.id,
     super.modOrder,
+    super.lossRate,
   });
 
   double d1;
@@ -543,6 +571,24 @@ class SequenceController {
 
   int get count => _steps.length;
 
+  /// 第 [index] 张卡片的体积：毛坯体积依次扣除本卡及之前各卡的损耗。
+  double volumeAt(int index) {
+    var volume = base.volume;
+    final end = index < _steps.length ? index : _steps.length - 1;
+    for (var i = 0; i <= end; i++) {
+      volume *= 1 - _steps[i].lossRate;
+    }
+    return volume;
+  }
+
+  /// 最后一张卡片的体积（无卡片时即毛坯体积）。
+  double get finalVolume => _steps.isEmpty ? base.volume : volumeAt(count - 1);
+
+  /// 截至最后一张卡的累计损耗率（0~1）。
+  double get cumulativeLoss => base.volume > 0
+      ? (1 - finalVolume / base.volume).clamp(0.0, 1.0).toDouble()
+      : 0;
+
   SequenceStep? stepAt(int index) =>
       (index < 0 || index >= _steps.length) ? null : _steps[index];
 
@@ -624,7 +670,7 @@ class SequenceController {
     if (!rounded.isFinite || rounded < s.minForField(field)) {
       return StepEditResult.invalidValue;
     }
-    final volume = base.volume;
+    final volume = volumeAt(index);
     if (volume <= 0) return StepEditResult.invalidValue;
     final oldAreas = _snapshotAreas();
     final result = s.editField(field, rounded, volume);
@@ -642,7 +688,7 @@ class SequenceController {
       s.switchSquare(shape == StepShape.square);
       return true;
     }
-    final volume = base.volume;
+    final volume = volumeAt(index);
     if (volume <= 0) return false;
     final seeded = seedStep(
       shape,
@@ -652,11 +698,12 @@ class SequenceController {
       id: s.id,
     );
     if (seeded == null) return false;
+    seeded.lossRate = s.lossRate;
     _steps[index] = seeded;
     return true;
   }
 
-  /// 新增一张卡片：复制上一张（第一张复制毛坯），体积天然一致。
+  /// 新增一张卡片：复制上一张（第一张复制毛坯），新卡默认无损耗。
   void add() {
     if (_steps.isEmpty) {
       _steps.add(
@@ -669,12 +716,41 @@ class SequenceController {
       return;
     }
     final copy = SequenceStep.fromSnapshot(_steps.last.snapshot());
-    if (copy != null) _steps.add(copy);
+    if (copy == null) return;
+    copy.lossRate = 0;
+    _steps.add(copy);
   }
 
   void remove(int index) {
     if (index < 0 || index >= _steps.length) return;
     _steps.removeAt(index);
+    _refitFrom(index);
+  }
+
+  /// 设置某张卡的损耗率（百分比 0~50），并重新配平本卡与下游卡片。
+  StepEditResult setLossPercent(int index, double percent) {
+    final s = stepAt(index);
+    if (s == null || !percent.isFinite) return StepEditResult.invalidValue;
+    final rounded = percent.roundToDouble();
+    if (rounded < 0 || rounded > 50) return StepEditResult.invalidValue;
+    final rate = rounded / 100;
+    if ((s.lossRate - rate).abs() < 1e-12) return StepEditResult.ok;
+    s.lossRate = rate;
+    _refitFrom(index);
+    return StepEditResult.ok;
+  }
+
+  /// 从 [index] 起按各自体积重新配平（损耗或卡片数量变化后调用）。
+  void _refitFrom(int index) {
+    for (var i = index < 0 ? 0 : index; i < _steps.length; i++) {
+      final s = _steps[i];
+      final volume = volumeAt(i);
+      if (volume > 0 && s.rescaleToVolume(volume)) continue;
+      final own = s.volume;
+      if (own > 0 && volume > 0) {
+        s.scaleAll(math.pow(volume / own, 1 / 3).toDouble());
+      }
+    }
   }
 
   /// 卡片快照（用于撤销、方案与持久化）。
@@ -683,10 +759,11 @@ class SequenceController {
   /// 用快照整体重建（加载持久化、方案或撤销恢复时使用）。
   void replaceAll(Iterable<StepSnapshot> entries) {
     _steps.clear();
-    final volume = base.volume;
+    var volume = base.volume;
     for (final entry in entries) {
       final step = SequenceStep.fromSnapshot(entry);
       if (step == null) continue;
+      volume *= 1 - step.lossRate;
       if (volume > 0 && !step.rescaleToVolume(volume)) {
         final own = step.volume;
         if (own > 0) {
@@ -703,15 +780,27 @@ class SequenceController {
   /// 成品形状卡片保持主动尺寸、按新体积重算被动尺寸。
   void syncToBase({required double oldBaseArea, required double oldVolume}) {
     if (_steps.isEmpty) return;
-    final newVolume = base.volume;
-    if (newVolume <= 0) return;
+    final newBaseVolume = base.volume;
+    if (newBaseVolume <= 0) return;
     final oldAreas = _snapshotAreas();
+
+    // 各卡的新旧体积（损耗率不变，仅毛坯体积变化）。
+    final newVolumes = <double>[];
+    final oldVolumes = <double>[];
+    var newVolume = newBaseVolume;
+    var previousVolume = oldVolume;
+    for (final s in _steps) {
+      newVolume *= 1 - s.lossRate;
+      previousVolume *= 1 - s.lossRate;
+      newVolumes.add(newVolume);
+      oldVolumes.add(previousVolume);
+    }
 
     var i = 0;
     while (i < _steps.length) {
       final step = _steps[i];
       if (step is! SquareRoundStep) {
-        _rescaleStep(step, newVolume, oldVolume);
+        _rescaleStep(step, newVolumes[i], oldVolumes[i]);
         i++;
         continue;
       }
@@ -738,7 +827,7 @@ class SequenceController {
           }
         }
         final area = s.area;
-        if (area > 0) s.length = newVolume / area;
+        if (area > 0) s.length = newVolumes[k] / area;
       }
       i = end;
     }
@@ -861,7 +950,7 @@ class SequenceController {
       final newArea = prev.area * (ownOld / prevOld);
       if (!newArea.isFinite || newArea <= 0) break;
       s.side = BaseParams.areaToSide(newArea, s.isSquare);
-      s.length = base.volume / newArea;
+      s.length = volumeAt(j) / newArea;
     }
   }
 }

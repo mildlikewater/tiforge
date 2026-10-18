@@ -79,28 +79,40 @@ class _BaseSummary extends StatelessWidget {
         vertical: kSpace8,
       ),
       decoration: surfaceBoxDecoration(cs, radius: kRadius14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            p.isSquare ? Icons.square_outlined : Icons.circle_outlined,
-            size: 18,
-            color: cs.primary,
+          Row(
+            children: [
+              Icon(
+                p.isSquare ? Icons.square_outlined : Icons.circle_outlined,
+                size: 18,
+                color: cs.primary,
+              ),
+              const SizedBox(width: kSpace8),
+              Expanded(
+                child: Text(
+                  '毛坯：${p.isSquare ? '边长' : '直径'} ${formatDimension(p.sideOrDiameter, p.displayPrecision)} mm　长度 ${formatDimension(p.length, p.displayPrecision)} mm',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ),
+              Text(
+                p.formatDisplayWeight(p.weight),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: kSpace8),
-          Expanded(
-            child: Text(
-              '毛坯：${p.isSquare ? '边长' : '直径'} ${formatDimension(p.sideOrDiameter, p.displayPrecision)} mm　长度 ${formatDimension(p.length, p.displayPrecision)} mm',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          if (p.cumulativeLoss > 1e-6) ...[
+            const SizedBox(height: kSpace2),
+            Text(
+              '累计损耗 ${(p.cumulativeLoss * 100).toStringAsFixed(1)}% · 净重 ${p.formatDisplayWeight(p.netWeightKg)}',
+              style: TextStyle(fontSize: 10.5, color: cs.outline),
             ),
-          ),
-          Text(
-            p.formatDisplayWeight(p.weight),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurface,
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -203,10 +215,36 @@ class _StepCard extends StatelessWidget {
                 ],
               ],
             ),
-            if (stats.isNotEmpty) ...[
-              const SizedBox(height: kSpace6),
-              _statsRow(cs, stats),
-            ],
+            const SizedBox(height: kSpace6),
+            Row(
+              children: [
+                SizedBox(
+                  width: 92,
+                  child: DragNumberField(
+                    label: '损耗',
+                    labelSuffix: Text(
+                      '%',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    value: p.sequenceStepLossPercent(index),
+                    min: 0,
+                    max: 50,
+                    unit: '',
+                    step: 1,
+                    dense: true,
+                    onChanged: (v) =>
+                        p.setSequenceStepLoss(index, v) == StepEditResult.ok,
+                  ),
+                ),
+                if (stats.isNotEmpty) ...[
+                  const SizedBox(width: kSpace10),
+                  Expanded(child: _statsRow(cs, stats)),
+                ],
+              ],
+            ),
           ],
         ),
       ),

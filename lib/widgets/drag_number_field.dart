@@ -35,6 +35,9 @@ class DragNumberField extends StatefulWidget {
 
   /// 数值显示的小数位（0 或 1），与显示精度档位一致。
   final int decimals;
+
+  /// 紧凑横排模式：标签在左、数值在右，用于卡片底部（损耗等）。
+  final bool dense;
   final String Function(double)? formatValue;
 
   const DragNumberField({
@@ -52,6 +55,7 @@ class DragNumberField extends StatefulWidget {
     this.enableDrag = true,
     this.compact = false,
     this.decimals = 0,
+    this.dense = false,
     this.formatValue,
   });
 
@@ -156,8 +160,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
               const Duration(milliseconds: 150),
             ),
             padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? 6 : kSpace10,
-              vertical: kSpace8,
+              horizontal: widget.dense ? 8 : (widget.compact ? 6 : kSpace10),
+              vertical: widget.dense ? 5 : kSpace8,
             ),
             decoration: BoxDecoration(
               color: cs.surfaceContainerHighest.withAlpha(
@@ -179,67 +183,124 @@ class _DragNumberFieldState extends State<DragNumberField> {
               children: [
                 SizedBox(
                   width: double.infinity,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              widget.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: widget.compact ? 9 : 10,
-                                color: cs.onSurfaceVariant,
+                  child: widget.dense
+                      ? Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: cs.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                          if (widget.labelSuffix != null) ...[
-                            const SizedBox(width: 3),
-                            widget.labelSuffix!,
+                            if (widget.labelSuffix != null) ...[
+                              const SizedBox(width: 2),
+                              widget.labelSuffix!,
+                            ],
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _editing
+                                  ? SizedBox(
+                                      height: 22,
+                                      child: TextField(
+                                        controller: _editCtrl,
+                                        readOnly: true,
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.primary,
+                                        ),
+                                        decoration: const InputDecoration(
+                                          isDense: true,
+                                          contentPadding: EdgeInsets.zero,
+                                          border: InputBorder.none,
+                                        ),
+                                      ),
+                                    )
+                                  : Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Text(
+                                        display,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: _armed
+                                              ? cs.primary
+                                              : cs.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                            ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      if (_editing)
-                        SizedBox(
-                          height: 28,
-                          child: TextField(
-                            controller: _editCtrl,
-                            readOnly: true,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: widget.compact ? 17 : 19,
-                              fontWeight: FontWeight.w700,
-                              color: cs.primary,
-                            ),
-                            decoration: const InputDecoration(
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                              border: InputBorder.none,
-                            ),
-                          ),
                         )
-                      else
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            display,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: widget.compact ? 17 : 19,
-                              fontWeight: FontWeight.w700,
-                              color: _armed ? cs.primary : cs.onSurface,
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    widget.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: widget.compact ? 9 : 10,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.labelSuffix != null) ...[
+                                  const SizedBox(width: 3),
+                                  widget.labelSuffix!,
+                                ],
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            if (_editing)
+                              SizedBox(
+                                height: 28,
+                                child: TextField(
+                                  controller: _editCtrl,
+                                  readOnly: true,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: widget.compact ? 17 : 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.primary,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              )
+                            else
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  display,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: widget.compact ? 17 : 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: _armed
+                                        ? cs.primary
+                                        : cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
                 ),
               ],
             ),
