@@ -81,7 +81,7 @@ class SchemePanel extends StatelessWidget {
                             ),
                           ),
                           subtitle: Text(
-                            _summary(scheme),
+                            _summary(scheme, p.displayPrecision),
                             style: const TextStyle(fontSize: 11),
                           ),
                           onTap: () {
@@ -130,10 +130,10 @@ class SchemePanel extends StatelessWidget {
     );
   }
 
-  String _summary(CalculationScheme s) {
+  String _summary(CalculationScheme s, double precision) {
     final shape = s.shapeType == ShapeType.square ? '方坯' : '圆坯';
     final dim = s.sideOrDiameter > 0 && s.length > 0
-        ? '${s.sideOrDiameter.toStringAsFixed(0)}×${s.length.toStringAsFixed(0)}'
+        ? '${formatDimension(s.sideOrDiameter, precision)}×${formatDimension(s.length, precision)}'
         : '空';
     return '$shape $dim · ${s.steps.length} 步 · ${s.gradeName}';
   }

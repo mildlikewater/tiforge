@@ -11,10 +11,10 @@ double sideAt(ForgingProvider p, int i) => p.sequenceStepFieldValue(i, 0);
 /// 方坯/圆坯卡片的长度显示值。
 double lengthAt(ForgingProvider p, int i) => p.sequenceStepFieldValue(i, 1);
 
-bool setSide(ForgingProvider p, int i, double v) =>
+StepEditResult setSide(ForgingProvider p, int i, double v) =>
     p.setSequenceStepField(i, 0, v);
 
-bool setLength(ForgingProvider p, int i, double v) =>
+StepEditResult setLength(ForgingProvider p, int i, double v) =>
     p.setSequenceStepField(i, 1, v);
 
 double areaAt(ForgingProvider p, int i) => p.sequenceStepArea(i);
@@ -161,18 +161,18 @@ void main() {
       p.addSequenceStep();
       final areaBefore = areaAt(p, 0);
 
-      expect(setSide(p, 0, -5), isFalse);
-      expect(setSide(p, 0, 0), isFalse);
-      expect(setSide(p, 0, double.nan), isFalse);
-      expect(setLength(p, 0, 0), isFalse);
-      expect(setLength(p, 0, -1), isFalse);
+      expect(setSide(p, 0, -5), StepEditResult.invalidValue);
+      expect(setSide(p, 0, 0), StepEditResult.invalidValue);
+      expect(setSide(p, 0, double.nan), StepEditResult.invalidValue);
+      expect(setLength(p, 0, 0), StepEditResult.invalidValue);
+      expect(setLength(p, 0, -1), StepEditResult.invalidValue);
       expect(areaAt(p, 0), closeTo(areaBefore, 1e-9));
       expect(squareStep(p, 0).length.isFinite, isTrue);
     });
 
     test('顶部输入保持原值，卡片按取整规则取整', () {
       final p = ForgingProvider();
-      p.setDisplayRounding(5);
+      p.setDisplayPrecision(5);
       p.setSideOrDiameter(607);
       p.setLength(1003);
       expect(p.sideOrDiameter, 607);
@@ -185,7 +185,7 @@ void main() {
 
     test('卡片编辑输入按取整规则取整', () {
       final p = ForgingProvider();
-      p.setDisplayRounding(5);
+      p.setDisplayPrecision(5);
       p.setSideOrDiameter(600);
       p.setLength(1000);
       p.addSequenceStep();
@@ -346,15 +346,15 @@ void main() {
       final volume = p.volume;
 
       // 先输入最左侧的内径（远小于当前外径，不会被忽略）
-      expect(p.setSequenceStepField(0, 0, 300), isTrue);
+      expect(p.setSequenceStepField(0, 0, 300), StepEditResult.ok);
       expect(s.inner, closeTo(300, 1e-9));
       expect(s.volume, closeTo(volume, 1e-3));
 
-      expect(p.setSequenceStepField(0, 1, 900), isTrue);
+      expect(p.setSequenceStepField(0, 1, 900), StepEditResult.ok);
       expect(s.outer, closeTo(900, 1e-9));
       expect(s.volume, closeTo(volume, 1e-3));
 
-      expect(p.setSequenceStepField(0, 2, 800), isTrue);
+      expect(p.setSequenceStepField(0, 2, 800), StepEditResult.ok);
       expect(s.height, closeTo(800, 1e-9));
       expect(s.volume, closeTo(volume, 1e-3));
       // 最后改高度 → 被动项变为最早输入的内径
@@ -373,7 +373,7 @@ void main() {
       final s = ringStep(p, 0);
       final before = s.inner;
 
-      expect(p.setSequenceStepField(0, 0, s.outer * 1.2), isFalse);
+      expect(p.setSequenceStepField(0, 0, s.outer * 1.2), StepEditResult.unbalanced);
       expect(s.inner, closeTo(before, 1e-12));
       expect(s.volume, closeTo(p.volume, 1e-3));
     });
@@ -388,7 +388,7 @@ void main() {
       final beforeOuter = s.outer;
       final beforeHeight = s.height;
 
-      expect(p.setSequenceStepField(0, 1, s.inner * 0.5), isFalse);
+      expect(p.setSequenceStepField(0, 1, s.inner * 0.5), StepEditResult.unbalanced);
       expect(s.outer, closeTo(beforeOuter, 1e-12));
       expect(s.height, closeTo(beforeHeight, 1e-12));
     });
@@ -401,7 +401,7 @@ void main() {
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
 
-      expect(p.setSequenceStepField(0, 0, 0), isTrue);
+      expect(p.setSequenceStepField(0, 0, 0), StepEditResult.ok);
       expect(s.inner, 0);
       expect(s.volume, closeTo(p.volume, 1e-3));
     });
@@ -473,7 +473,7 @@ void main() {
       final before = s.l2;
 
       // 第一段长度远超可行值，剩余体积为负 → 无法配平
-      expect(p.setSequenceStepField(0, 1, 5000), isFalse);
+      expect(p.setSequenceStepField(0, 1, 5000), StepEditResult.unbalanced);
       expect(s.l2, closeTo(before, 1e-12));
     });
   });
@@ -591,6 +591,207 @@ void main() {
     });
   });
 
+  group('卡片派生信息', () {
+    ForgingProvider baseProvider() {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      return p;
+    }
+
+    test('板坯：净重 + 断面', () {
+      final p = baseProvider();
+      p.setSequenceStepShape(0, StepShape.plate);
+      final stats = p.sequenceStepStats(0);
+      expect(stats.map((s) => s.label).toList(), ['净重', '断面']);
+      expect(stats[0].value, '1624 kg');
+      expect(stats[1].value, '849×424');
+    });
+
+    test('环/管：净重 + 壁厚', () {
+      final p = baseProvider();
+      p.setSequenceStepShape(0, StepShape.ring);
+      final stats = p.sequenceStepStats(0);
+      expect(stats.map((s) => s.label).toList(), ['净重', '壁厚']);
+      expect(stats[1].value, '169 mm');
+    });
+
+    test('台阶：净重 + 总长', () {
+      final p = baseProvider();
+      p.setSequenceStepShape(0, StepShape.stepped);
+      final stats = p.sequenceStepStats(0);
+      expect(stats.map((s) => s.label).toList(), ['净重', '总长']);
+      expect(stats[1].value, '1000 mm');
+    });
+
+    test('方坯/圆坯仅作为最后一张时显示净重', () {
+      final p = baseProvider();
+      p.addSequenceStep();
+
+      expect(p.sequenceStepStats(0), isEmpty);
+      expect(p.sequenceStepStats(1).map((s) => s.label).toList(), ['净重']);
+      expect(p.sequenceStepStats(1).single.value, '1624 kg');
+      expect(p.formatDisplayWeight(1623.6), '1624 kg');
+    });
+
+    test('重量显示单位：自动 / 固定 kg / 固定 g', () {
+      final p = ForgingProvider();
+      // 自动：小于 1 kg 用 g
+      expect(p.formatDisplayWeight(0.35), '350 g');
+      expect(p.formatDisplayWeight(1623.6), '1624 kg');
+
+      p.setWeightDisplayMode(WeightDisplayMode.g);
+      expect(p.formatDisplayWeight(1623.6), '1 623 600 g');
+
+      p.setWeightDisplayMode(WeightDisplayMode.kg);
+      expect(p.formatDisplayWeight(1623.6), '1624 kg');
+    });
+
+    test('重量显示单位持久化', () async {
+      final p = ForgingProvider();
+      p.setWeightDisplayMode(WeightDisplayMode.g);
+      await p.loadSettings();
+      expect(p.weightDisplayMode, WeightDisplayMode.g);
+    });
+  });
+
+  group('单卡损耗', () {
+    ForgingProvider baseProvider() {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      return p;
+    }
+
+    test('损耗从本卡开始累计扣除：截面积不变、长度变短', () {
+      final p = baseProvider();
+      final volume = p.volume;
+
+      expect(p.sequenceStepLossPercent(0), 0);
+      expect(p.setSequenceStepLoss(0, 2), StepEditResult.ok);
+
+      expect(p.sequenceStepLossPercent(0), 2);
+      expect(volumeAt(p, 0), closeTo(volume * 0.98, 1e-3));
+      expect(areaAt(p, 0), closeTo(360000, 1e-6));
+      expect(squareStep(p, 0).length, closeTo(980, 1e-6));
+      expect(p.cumulativeLoss, closeTo(0.02, 1e-9));
+    });
+
+    test('下游卡片按损耗链累进重算', () {
+      final p = baseProvider();
+      p.addSequenceStep();
+      final volume = p.volume;
+
+      p.setSequenceStepLoss(0, 10);
+      expect(volumeAt(p, 0), closeTo(volume * 0.9, 1e-3));
+      expect(volumeAt(p, 1), closeTo(volume * 0.9, 1e-3));
+      expect(squareStep(p, 1).length, closeTo(900, 1e-6));
+
+      p.setSequenceStepLoss(1, 10);
+      expect(volumeAt(p, 1), closeTo(volume * 0.81, 1e-3));
+      expect(squareStep(p, 1).length, closeTo(810, 1e-6));
+      expect(p.cumulativeLoss, closeTo(0.19, 1e-9));
+    });
+
+    test('新增卡片默认无损耗，体积等于上一张', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 10);
+      p.addSequenceStep();
+
+      expect(p.sequenceStepLossPercent(1), 0);
+      expect(volumeAt(p, 1), closeTo(volumeAt(p, 0), 1e-3));
+      expect(areaAt(p, 1), closeTo(areaAt(p, 0), 1e-6));
+    });
+
+    test('删除卡片后下游按新的损耗链重算', () {
+      final p = baseProvider();
+      p.addSequenceStep();
+      p.addSequenceStep();
+      p.setSequenceStepLoss(0, 10);
+      p.setSequenceStepLoss(1, 10);
+      final volume = p.volume;
+
+      p.removeSequenceStep(0);
+      expect(p.sequenceStepCount, 2);
+      expect(volumeAt(p, 0), closeTo(volume * 0.9, 1e-3));
+      expect(volumeAt(p, 1), closeTo(volume * 0.9, 1e-3));
+      expect(p.cumulativeLoss, closeTo(0.1, 1e-9));
+    });
+
+    test('毛坯变化后仍按损耗链计算', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 10);
+      p.setSideOrDiameter(700);
+
+      expect(p.volume, closeTo(700 * 700 * 1000, 1e-3));
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.9, 1e-3));
+      expect(areaAt(p, 0), closeTo(700 * 700, 1e-6));
+      expect(squareStep(p, 0).length, closeTo(900, 1e-6));
+    });
+
+    test('损耗持久化', () async {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 5);
+
+      await p.loadSettings();
+      expect(p.sequenceStepLossPercent(0), 5);
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.95, 1e-3));
+    });
+
+    test('损耗可撤销', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 5);
+      expect(p.sequenceStepLossPercent(0), 5);
+
+      p.undo();
+      expect(p.sequenceStepLossPercent(0), 0);
+      p.redo();
+      expect(p.sequenceStepLossPercent(0), 5);
+    });
+
+    test('损耗随计算方案保存与载入', () async {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 5);
+      p.saveCurrentAsNewScheme();
+
+      await p.loadSettings();
+      expect(p.schemes.single.steps.single.lossRate, closeTo(0.05, 1e-12));
+
+      p.loadScheme('方案 1');
+      expect(p.sequenceStepLossPercent(0), 5);
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.95, 1e-3));
+    });
+
+    test('损耗支持 0.1% 小数', () {
+      final p = baseProvider();
+      final volume = p.volume;
+
+      expect(p.setSequenceStepLoss(0, 2.5), StepEditResult.ok);
+      expect(p.sequenceStepLossPercent(0), 2.5);
+      expect(volumeAt(p, 0), closeTo(volume * 0.975, 1e-3));
+      expect(p.cumulativeLoss, closeTo(0.025, 1e-9));
+    });
+
+    test('切换形状保留损耗并按新体积配平', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 10);
+      p.setSequenceStepShape(0, StepShape.plate);
+
+      expect(p.sequenceStepShape(0), StepShape.plate);
+      expect(p.sequenceStepLossPercent(0), 10);
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.9, 1e-3));
+    });
+
+    test('非法损耗百分比被忽略', () {
+      final p = baseProvider();
+      expect(p.setSequenceStepLoss(0, -1), StepEditResult.invalidValue);
+      expect(p.setSequenceStepLoss(0, 51), StepEditResult.invalidValue);
+      expect(p.sequenceStepLossPercent(0), 0);
+    });
+  });
+
   group('牌号管理', () {
     test('默认牌号列表符合要求', () {
       final p = ForgingProvider();
@@ -647,6 +848,23 @@ void main() {
     });
   });
 
+  group('动效与反馈设置', () {
+    test('默认开启，可切换并持久化', () async {
+      final p = ForgingProvider();
+      expect(p.animationsEnabled, isTrue);
+      expect(p.hapticsEnabled, isTrue);
+
+      p.setAnimationsEnabled(false);
+      p.setHapticsEnabled(false);
+      expect(p.animationsEnabled, isFalse);
+      expect(p.hapticsEnabled, isFalse);
+
+      await p.loadSettings();
+      expect(p.animationsEnabled, isFalse);
+      expect(p.hapticsEnabled, isFalse);
+    });
+  });
+
   group('持久化', () {
     test('设置、输入与计算卡片在重新加载后恢复', () async {
       SharedPreferences.setMockInitialValues({
@@ -673,7 +891,7 @@ void main() {
       await p.loadSettings();
 
       expect(p.sliderStep, 10);
-      expect(p.displayRounding, 5);
+      expect(p.displayPrecision, 5);
       expect(p.deformationMode, DeformationMode.forgingConvention);
       expect(p.aspectRatioMode, AspectRatioMode.sideLength);
       expect(p.density, 4.43);
@@ -746,8 +964,7 @@ void main() {
       expect(areaAt(p, 1), closeTo(400000, 1e-6));
     });
 
-    test('旧版本环/管尺寸顺序（外径在前）自动迁移', () async {
-      SharedPreferences.setMockInitialValues({
+    test('旧版本环/管尺寸顺序（外径在前）自动迁移', () async {      SharedPreferences.setMockInitialValues({
         'baseSide': 600.0,
         'baseLength': 1000.0,
         'baseWeight': 1623.6,
@@ -768,6 +985,20 @@ void main() {
       expect(s.outer, closeTo(846.28, 1e-6));
       expect(p.sequenceStepFieldLabel(0, 0), '内径');
       expect(s.volume, closeTo(p.volume, 1e-3));
+    });
+
+    test('显示精度支持 0.1 并兼容旧版整数设置', () async {
+      SharedPreferences.setMockInitialValues({'displayPrecision': 0.1});
+      final p = ForgingProvider();
+      await p.loadSettings();
+      expect(p.displayPrecision, 0.1);
+      expect(p.displayDecimals, 1);
+
+      SharedPreferences.setMockInitialValues({'displayRounding': 5});
+      final p2 = ForgingProvider();
+      await p2.loadSettings();
+      expect(p2.displayPrecision, 5);
+      expect(p2.displayDecimals, 0);
     });
   });
 
@@ -883,7 +1114,7 @@ void main() {
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
 
-      expect(p.setSequenceStepField(0, 0, s.outer * 1.5), isFalse);
+      expect(p.setSequenceStepField(0, 0, s.outer * 1.5), StepEditResult.unbalanced);
       // 撤销应回到形状切换前的方坯卡片，说明失败修改没有入栈
       p.undo();
       expect(p.sequenceStepShape(0), StepShape.square);

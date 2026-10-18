@@ -7,13 +7,26 @@ class AppSettings {
   ThemeModeSetting themeMode = ThemeModeSetting.system;
   String themeColorName = kThemeColorOptions.first.name;
   int sliderStep = 5;
-  int displayRounding = 1;
+
+  /// 显示精度 / 输入取整档位：0.1 / 1 / 5 / 10 mm。
+  ///
+  /// 小于 1 时按 1 位小数显示，否则整数显示。
+  double displayPrecision = 1;
   DeformationMode deformationMode = DeformationMode.areaChange;
   AspectRatioMode aspectRatioMode = AspectRatioMode.equivalentDiameter;
   double density = 4.51;
   String alloyGradeName = kDefaultAlloyGrades.first.name;
   List<AlloyGrade> alloyGrades = List.of(kDefaultAlloyGrades);
   WeightUnit weightUnit = WeightUnit.kg;
+
+  /// 只读重量（净重、摘要）的显示单位模式。
+  WeightDisplayMode weightDisplayMode = WeightDisplayMode.auto;
+
+  /// 界面动画开关（纯展示设置，不进入计算方案与撤销栈）。
+  bool animationsEnabled = true;
+
+  /// 触觉反馈开关（纯展示设置）。
+  bool hapticsEnabled = true;
 
   /// 设置是否已从持久化存储加载完成。
   bool loaded = false;
@@ -24,6 +37,10 @@ class AppSettings {
   );
 
   bool get isCustomGrade => alloyGradeName == '自定义';
+
+  /// 显示小数位：精度小于 1 时保留 1 位小数。
+  int get displayDecimals =>
+      displayPrecision > 0 && displayPrecision < 1 ? 1 : 0;
 
   String get weightUnitLabel => weightUnit.name;
 

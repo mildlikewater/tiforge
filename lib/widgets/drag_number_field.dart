@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../theme/app_experience.dart';
 import '../theme/app_constants.dart';
 import 'number_keypad.dart';
 
@@ -20,12 +21,26 @@ class DragNumberField extends StatefulWidget {
   final double max;
   final String unit;
   final double step;
-  final ValueChanged<double> onChanged;
+
+  /// 返回是否接受该数值；返回 false 时数值保持不变并给出拒绝反馈。
+  final bool Function(double value) onChanged;
+
+  /// 被拒绝时的回调（[fromDrag] 表示来自长按拖动）。
+  final void Function(bool fromDrag)? onRejected;
   final bool enabled;
   final bool enableDrag;
 
   /// 紧凑模式：缩小内边距与字号，用于 3~4 个参数并排的成品形状卡片。
   final bool compact;
+
+  /// 数值显示的小数位（0 或 1），与显示精度档位一致。
+  final int decimals;
+
+  /// 紧凑横排模式：标签在左、数值在右。
+  final bool dense;
+
+  /// 无边框竖排模式：标签在上、数值在下，用于卡片右侧的损耗输入。
+  final bool bare;
   final String Function(double)? formatValue;
 
   const DragNumberField({
@@ -38,9 +53,13 @@ class DragNumberField extends StatefulWidget {
     required this.unit,
     required this.step,
     required this.onChanged,
+    this.onRejected,
     this.enabled = true,
     this.enableDrag = true,
     this.compact = false,
+    this.decimals = 0,
+    this.dense = false,
+    this.bare = false,
     this.formatValue,
   });
 
@@ -63,6 +82,10 @@ class _DragNumberFieldState extends State<DragNumberField> {
   late TextEditingController _editCtrl;
   OverlayEntry? _keypadEntry;
 
+  /// 输入被拒绝时短暂标红。
+  bool _rejected = false;
+  Timer? _rejectTimer;
+
   bool get _usable =>
       widget.enabled &&
       widget.min.isFinite &&
@@ -78,9 +101,22 @@ class _DragNumberFieldState extends State<DragNumberField> {
   @override
   void dispose() {
     _removeKeypad();
+    _rejectTimer?.cancel();
     if (_openEditor == this) _openEditor = null;
     _editCtrl.dispose();
     super.dispose();
+  }
+
+  /// 输入被拒绝：短促重震动 + 边框标红，并通知外层（用于提示原因）。
+  void _reject({required bool fromDrag}) {
+    AppExperience.of(context).heavy();
+    widget.onRejected?.call(fromDrag);
+    if (!mounted) return;
+    setState(() => _rejected = true);
+    _rejectTimer?.cancel();
+    _rejectTimer = Timer(const Duration(milliseconds: 450), () {
+      if (mounted) setState(() => _rejected = false);
+    });
   }
 
   @override
@@ -88,7 +124,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
     final cs = Theme.of(context).colorScheme;
     final display =
         widget.formatValue?.call(widget.value) ??
-        (widget.value.isFinite ? widget.value.toStringAsFixed(0) : '--');
+        (widget.value.isFinite
+            ? widget.value.toStringAsFixed(widget.decimals)
+            : '--');
 
     return Opacity(
       opacity: _usable ? 1 : 0.45,
@@ -121,90 +159,168 @@ class _DragNumberFieldState extends State<DragNumberField> {
                   ),
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: AppExperience.of(context).motion(
+              context,
+              const Duration(milliseconds: 150),
+            ),
             padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? 6 : kSpace10,
-              vertical: kSpace8,
+              horizontal: widget.bare
+                  ? 2
+                  : (widget.dense ? 8 : (widget.compact ? 6 : kSpace10)),
+              vertical: widget.bare ? 1 : (widget.dense ? 5 : kSpace8),
             ),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withAlpha(
-                _editing ? 220 : (_armed ? 220 : 120),
-              ),
-              borderRadius: BorderRadius.circular(kRadius12),
-              border: Border.all(
-                color: _editing || _armed
-                    ? cs.primary
-                    : cs.outlineVariant.withAlpha(140),
-                width: _editing || _armed ? 2 : 1.2,
-              ),
-            ),
+            decoration: widget.bare
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: _editing || _armed || _rejected
+                        ? Border.all(
+                            color: _rejected ? cs.error : cs.primary,
+                            width: 1.2,
+                          )
+                        : null,
+                  )
+                : BoxDecoration(
+                    color: cs.surfaceContainerHighest.withAlpha(
+                      _editing ? 220 : (_armed ? 220 : 120),
+                    ),
+                    borderRadius: BorderRadius.circular(kRadius12),
+                    border: Border.all(
+                      color: _editing || _armed
+                          ? cs.primary
+                          : (_rejected
+                                ? cs.error
+                                : cs.outlineVariant.withAlpha(140)),
+                      width: _editing || _armed || _rejected ? 2 : 1.2,
+                    ),
+                  ),
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 SizedBox(
                   width: double.infinity,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              widget.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: widget.compact ? 9 : 10,
-                                color: cs.onSurfaceVariant,
+                  child: widget.bare
+                      ? (widget.dense
+                            ? _bareRowContent(cs, display)
+                            : _bareContent(cs, display))
+                      : widget.dense
+                      ? Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: cs.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                          if (widget.labelSuffix != null) ...[
-                            const SizedBox(width: 3),
-                            widget.labelSuffix!,
+                            if (widget.labelSuffix != null) ...[
+                              const SizedBox(width: 2),
+                              widget.labelSuffix!,
+                            ],
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _editing
+                                  ? SizedBox(
+                                      height: 22,
+                                      child: TextField(
+                                        controller: _editCtrl,
+                                        readOnly: true,
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.primary,
+                                        ),
+                                        decoration: const InputDecoration(
+                                          isDense: true,
+                                          contentPadding: EdgeInsets.zero,
+                                          border: InputBorder.none,
+                                        ),
+                                      ),
+                                    )
+                                  : Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Text(
+                                        display,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: _armed
+                                              ? cs.primary
+                                              : cs.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                            ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      if (_editing)
-                        SizedBox(
-                          height: 28,
-                          child: TextField(
-                            controller: _editCtrl,
-                            readOnly: true,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: widget.compact ? 17 : 19,
-                              fontWeight: FontWeight.w700,
-                              color: cs.primary,
-                            ),
-                            decoration: const InputDecoration(
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                              border: InputBorder.none,
-                            ),
-                          ),
                         )
-                      else
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            display,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: widget.compact ? 17 : 19,
-                              fontWeight: FontWeight.w700,
-                              color: _armed ? cs.primary : cs.onSurface,
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    widget.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: widget.compact ? 9 : 10,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.labelSuffix != null) ...[
+                                  const SizedBox(width: 3),
+                                  widget.labelSuffix!,
+                                ],
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            if (_editing)
+                              SizedBox(
+                                height: 28,
+                                child: TextField(
+                                  controller: _editCtrl,
+                                  readOnly: true,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: widget.compact ? 17 : 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.primary,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              )
+                            else
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  display,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: widget.compact ? 17 : 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: _armed
+                                        ? cs.primary
+                                        : cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
                 ),
               ],
             ),
@@ -215,6 +331,105 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   // ==================== Keypad editing ====================
+
+  /// 无边框横排内容：一行“标签：数值”，用于方/圆卡片右侧的损耗。
+  Widget _bareRowContent(ColorScheme cs, String display) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            widget.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        if (_editing)
+          SizedBox(
+            width: 34,
+            height: 14,
+            child: TextField(
+              controller: _editCtrl,
+              readOnly: true,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: cs.primary,
+              ),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+              ),
+            ),
+          )
+        else
+          Text(
+            display,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: _armed ? cs.primary : cs.onSurface,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 无边框竖排内容：小标签在上、数值在下。
+  Widget _bareContent(ColorScheme cs, String display) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          widget.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 8.5,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 1),
+        if (_editing)
+          SizedBox(
+            height: 16,
+            child: TextField(
+              controller: _editCtrl,
+              readOnly: true,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: cs.primary,
+              ),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+              ),
+            ),
+          )
+        else
+          Text(
+            display,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _armed ? cs.primary : cs.onSurface,
+            ),
+          ),
+      ],
+    );
+  }
 
   void _startEditing() {
     if (_openEditor != null && _openEditor != this) {
@@ -250,7 +465,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
     final xTop = math.max(4.0, fieldTop - 12);
 
     _editCtrl.text = widget.value.isFinite
-        ? widget.value.toStringAsFixed(0)
+        ? widget.value.toStringAsFixed(widget.decimals)
         : '';
     _editCtrl.selection = TextSelection(
       baseOffset: 0,
@@ -268,31 +483,38 @@ class _DragNumberFieldState extends State<DragNumberField> {
               child: const SizedBox.expand(),
             ),
           ),
-          // 红圈叉号：清空文本框
-          Positioned(
-            left: xLeft,
-            top: xTop,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _clearEdit,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: const BoxDecoration(
-                  color: Colors.red,
-                  shape: BoxShape.circle,
+          // 红圈叉号：清空文本框（无边框的损耗输入不显示，避免遮挡相邻文字）
+          if (!widget.bare)
+            Positioned(
+              left: xLeft,
+              top: xTop,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _clearEdit,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                    color: Colors.red,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.close,
+                    size: 13,
+                    color: Colors.white,
+                  ),
                 ),
-                child: const Icon(Icons.close, size: 13, color: Colors.white),
               ),
             ),
-          ),
           Positioned(
             left: left,
             top: top,
             width: keypadW,
             height: keypadH,
             child: NumberKeypad(
+              showDecimal: widget.decimals > 0,
               onDigit: _insertDigit,
+              onDecimal: _insertDecimal,
               onBackspace: _deleteChar,
               onConfirm: _commitEdit,
             ),
@@ -305,25 +527,51 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   void _insertDigit(String digit) {
-    if (_editCtrl.text == '0') {
+    final text = _editCtrl.text;
+    if (text == '0') {
       _editCtrl.text = digit;
-      _editCtrl.selection = TextSelection.collapsed(offset: 1);
+      _editCtrl.selection = const TextSelection.collapsed(offset: 1);
       return;
     }
     final sel = _editCtrl.selection;
     if (sel.isValid && sel.start != sel.end) {
-      final newText = _editCtrl.text.replaceRange(sel.start, sel.end, digit);
+      final newText = text.replaceRange(sel.start, sel.end, digit);
       _editCtrl.text = newText;
       _editCtrl.selection = TextSelection.collapsed(offset: sel.start + 1);
-    } else {
-      final newText = _editCtrl.text + digit;
-      _editCtrl.text = newText;
-      _editCtrl.selection = TextSelection.collapsed(offset: newText.length);
+      return;
     }
+    final offset = sel.isValid ? sel.start : text.length;
+    // 小数位最多 2 位。
+    final dot = text.indexOf('.');
+    if (dot >= 0 && offset > dot && text.length - dot - 1 >= 2) return;
+    final newText = text.replaceRange(offset, offset, digit);
+    _editCtrl.text = newText;
+    _editCtrl.selection = TextSelection.collapsed(offset: offset + 1);
+  }
+
+  /// 小数点：已有小数点则忽略；空文本或有选区时输入 "0."。
+  void _insertDecimal() {
+    final text = _editCtrl.text;
+    final sel = _editCtrl.selection;
+    if (sel.isValid && sel.start != sel.end) {
+      _editCtrl.text = '0.';
+      _editCtrl.selection = const TextSelection.collapsed(offset: 2);
+      return;
+    }
+    if (text.contains('.')) return;
+    if (text.isEmpty) {
+      _editCtrl.text = '0.';
+      _editCtrl.selection = const TextSelection.collapsed(offset: 2);
+      return;
+    }
+    final offset = sel.isValid ? sel.start : text.length;
+    final newText = text.replaceRange(offset, offset, '.');
+    _editCtrl.text = newText;
+    _editCtrl.selection = TextSelection.collapsed(offset: offset + 1);
   }
 
   void _clearEdit() {
-    HapticFeedback.selectionClick();
+    AppExperience.of(context).select();
     _editCtrl.text = '';
     _editCtrl.selection = const TextSelection.collapsed(offset: 0);
   }
@@ -346,12 +594,14 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   void _commitEdit() {
-    final input = double.tryParse(_editCtrl.text);
+    var text = _editCtrl.text;
+    if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+    final input = double.tryParse(text);
     _closeEditing();
     if (input == null || input.isNaN || input.isInfinite) return;
     final clamped = input.clamp(widget.min, widget.max);
     if ((clamped - widget.value).abs() < 1e-9) return;
-    widget.onChanged(clamped);
+    if (!widget.onChanged(clamped)) _reject(fromDrag: false);
   }
 
   void _cancelEdit() {
@@ -372,7 +622,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
   // ==================== Long-press drag ====================
 
   void _onStart(LongPressStartDetails details) {
-    HapticFeedback.mediumImpact();
+    AppExperience.of(context).medium();
     setState(() {
       _armed = true;
       _startDy = details.globalPosition.dy;
@@ -398,9 +648,14 @@ class _DragNumberFieldState extends State<DragNumberField> {
     );
 
     if ((target - _lastSent).abs() >= widget.step - 1e-9) {
-      _lastSent = target;
-      HapticFeedback.selectionClick();
-      widget.onChanged(target);
+      if (widget.onChanged(target)) {
+        _lastSent = target;
+        AppExperience.of(context).select();
+      } else {
+        // 拖动到无法配平的边界：重震动 + 标红并结束本次拖动。
+        _reject(fromDrag: true);
+        _disarm();
+      }
     }
   }
 

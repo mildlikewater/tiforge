@@ -129,7 +129,10 @@ class ForgingProvider extends ChangeNotifier {
   int get sequenceStepCount => seq.count;
 
   int get sliderStep => settings.sliderStep;
-  int get displayRounding => settings.displayRounding;
+  double get displayPrecision => settings.displayPrecision;
+
+  /// 显示小数位（精度小于 1 时为 1，否则 0）。
+  int get displayDecimals => settings.displayDecimals;
   DeformationMode get deformationMode => settings.deformationMode;
   AspectRatioMode get aspectRatioMode => settings.aspectRatioMode;
   double get density => settings.density;
@@ -140,7 +143,10 @@ class ForgingProvider extends ChangeNotifier {
   bool get isCustomGrade => settings.isCustomGrade;
   List<AlloyGrade> get alloyGrades => List.unmodifiable(settings.alloyGrades);
   WeightUnit get weightUnit => settings.weightUnit;
+  WeightDisplayMode get weightDisplayMode => settings.weightDisplayMode;
   String get weightUnitLabel => settings.weightUnitLabel;
+  bool get animationsEnabled => settings.animationsEnabled;
+  bool get hapticsEnabled => settings.hapticsEnabled;
   bool get settingsLoaded => settings.loaded;
 
   // === Computed ===
@@ -175,7 +181,7 @@ class ForgingProvider extends ChangeNotifier {
     base.shapeType = data.shapeType;
     settings
       ..sliderStep = data.sliderStep
-      ..displayRounding = data.displayRounding
+      ..displayPrecision = data.displayPrecision
       ..deformationMode = data.deformationMode
       ..aspectRatioMode = data.aspectRatioMode
       ..themeMode = data.themeMode
@@ -183,7 +189,10 @@ class ForgingProvider extends ChangeNotifier {
       ..alloyGrades = List.of(data.alloyGrades)
       ..alloyGradeName = data.alloyGradeName
       ..density = data.density
-      ..weightUnit = data.weightUnit;
+      ..weightUnit = data.weightUnit
+      ..weightDisplayMode = data.weightDisplayMode
+      ..animationsEnabled = data.animationsEnabled
+      ..hapticsEnabled = data.hapticsEnabled;
 
     base.recalculatePassive(settings.density);
     seq.replaceAll(base.volume > 0 ? data.seqSteps : const []);
@@ -202,8 +211,10 @@ class ForgingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDisplayRounding(int v) {
-    settings.displayRounding = v;
+  void setDisplayPrecision(double v) {
+    if (!v.isFinite || v <= 0) return;
+    if (settings.displayPrecision == v) return;
+    settings.displayPrecision = v;
     storage.saveSettings(settings);
     notifyListeners();
   }
@@ -237,8 +248,44 @@ class ForgingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 只读重量的显示单位模式（自动 / kg / g）。
+  void setWeightDisplayMode(WeightDisplayMode mode) {
+    if (settings.weightDisplayMode == mode) return;
+    settings.weightDisplayMode = mode;
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// 按显示单位模式格式化只读重量（输入单位不受影响）。
+  String formatDisplayWeight(double kg) {
+    final useGrams = switch (settings.weightDisplayMode) {
+      WeightDisplayMode.g => true,
+      WeightDisplayMode.kg => false,
+      WeightDisplayMode.auto => kg < 1,
+    };
+    return useGrams
+        ? '${formatWeightText(kg * 1000)} g'
+        : '${formatWeightText(kg)} kg';
+  }
+
   void toggleWeightUnit() {
     settings.toggleWeightUnit();
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// 界面动画开关（纯展示设置，不入撤销栈）。
+  void setAnimationsEnabled(bool v) {
+    if (settings.animationsEnabled == v) return;
+    settings.animationsEnabled = v;
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// 触觉反馈开关（纯展示设置，不入撤销栈）。
+  void setHapticsEnabled(bool v) {
+    if (settings.hapticsEnabled == v) return;
+    settings.hapticsEnabled = v;
     storage.saveSettings(settings);
     notifyListeners();
   }
@@ -339,7 +386,7 @@ class ForgingProvider extends ChangeNotifier {
 
   /// 卡片第 [field] 个尺寸的显示值（按取整规则取整）。
   double sequenceStepFieldValue(int index, int field) =>
-      seq.stepFieldValue(index, field, settings.displayRounding);
+      seq.stepFieldValue(index, field, settings.displayPrecision);
 
   /// 卡片第 [field] 个尺寸允许的最小输入值（环/管内径可为 0）。
   double sequenceStepFieldMin(int index, int field) =>
@@ -370,6 +417,63 @@ class ForgingProvider extends ChangeNotifier {
   double sequenceStepAxialLength(int index) =>
       seq.stepAt(index)?.axialLength ?? 0;
 
+  /// 成品形状卡片的派生信息：净重 + 该形状的特征值。
+  ///
+  /// 方坯/圆坯卡片返回空（右侧已展示变形与高径比）。
+  List<StepStat> sequenceStepStats(int index) {
+    final step = seq.stepAt(index);
+    if (step == null) return const [];
+    final precision = settings.displayPrecision;
+    final characteristic = switch (step) {
+      SquareRoundStep() => null,
+      PlateStep p => StepStat(
+        '断面',
+        '${formatDimension(p.width, precision)}×'
+            '${formatDimension(p.height, precision)}',
+      ),
+      RingStep r => StepStat(
+        '壁厚',
+        '${formatDimension(r.wallThickness, precision)} mm',
+      ),
+      SteppedStep s => StepStat(
+        '总长',
+        '${formatDimension(s.totalLength, precision)} mm',
+      ),
+    };
+    if (characteristic == null) {
+      // 方坯/圆坯只在作为最后一张卡时显示净重，其余情况不占卡片高度。
+      if (index != seq.count - 1) return const [];
+      return [StepStat('净重', formatDisplayWeight(step.volume * density * 1e-6))];
+    }
+    return [
+      StepStat('净重', formatDisplayWeight(step.volume * density * 1e-6)),
+      characteristic,
+    ];
+  }
+
+  /// 截至最后一张卡的累计损耗率（0~1）。
+  double get cumulativeLoss => seq.cumulativeLoss;
+
+  /// 成品净重（最后一张卡的体积 × 密度）；无卡片时即毛坯重量。
+  double get netWeightKg => seq.finalVolume * density * 1e-6;
+
+  /// 某张卡的损耗百分比（0~50）。
+  double sequenceStepLossPercent(int index) =>
+      (seq.stepAt(index)?.lossRate ?? 0) * 100;
+
+  /// 设置某张卡的损耗百分比（0~50），并重新配平本卡与下游卡片。
+  StepEditResult setSequenceStepLoss(int index, double percent) {
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) {
+      return StepEditResult.invalidValue;
+    }
+    if (!percent.isFinite) return StepEditResult.invalidValue;
+    final before = _capture();
+    final result = seq.setLossPercent(index, percent);
+    if (result != StepEditResult.ok) return result;
+    _commitSeq('seq:$index:loss', before);
+    return result;
+  }
+
   void addSequenceStep() {
     if (!base.hasBaseValues) return;
     _mutateSeq('seq:add', () {
@@ -392,14 +496,22 @@ class ForgingProvider extends ChangeNotifier {
     return _mutateSeq('seq:$index:shape', () => seq.setShape(index, shape));
   }
 
-  /// 修改卡片尺寸；尺寸组合无法满足体积守恒时返回 false 且不生效。
-  bool setSequenceStepField(int index, int field, double v) {
-    if (!base.hasBaseValues || index < 0 || index >= seq.count) return false;
-    if (!v.isFinite) return false;
-    return _mutateSeq(
-      'seq:$index:field:$field',
-      () => seq.setField(index, field, v, settings.displayRounding),
+  /// 修改卡片尺寸；返回结果用于界面区分"数值非法"与"无法配平"。
+  StepEditResult setSequenceStepField(int index, int field, double v) {
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) {
+      return StepEditResult.invalidValue;
+    }
+    if (!v.isFinite) return StepEditResult.invalidValue;
+    final before = _capture();
+    final result = seq.setField(
+      index,
+      field,
+      v,
+      settings.displayPrecision,
     );
+    if (result != StepEditResult.ok) return result;
+    _commitSeq('seq:$index:field:$field', before);
+    return result;
   }
 
   // ==================== 变更封装 ====================
@@ -417,11 +529,16 @@ class ForgingProvider extends ChangeNotifier {
   bool _mutateSeq(String key, bool Function() fn) {
     final before = _capture();
     if (!fn()) return false;
+    _commitSeq(key, before);
+    return true;
+  }
+
+  /// 序列变更成功后的统一收尾：入撤销栈、落盘、写回方案、通知。
+  void _commitSeq(String key, _StateSnapshot before) {
     _pushUndo(key, before);
     storage.saveSeqSteps(seq);
     _syncCurrentScheme();
     notifyListeners();
-    return true;
   }
 
   void _persistAll() {

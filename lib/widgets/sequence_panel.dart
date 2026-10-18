@@ -79,28 +79,40 @@ class _BaseSummary extends StatelessWidget {
         vertical: kSpace8,
       ),
       decoration: surfaceBoxDecoration(cs, radius: kRadius14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            p.isSquare ? Icons.square_outlined : Icons.circle_outlined,
-            size: 18,
-            color: cs.primary,
+          Row(
+            children: [
+              Icon(
+                p.isSquare ? Icons.square_outlined : Icons.circle_outlined,
+                size: 18,
+                color: cs.primary,
+              ),
+              const SizedBox(width: kSpace8),
+              Expanded(
+                child: Text(
+                  '毛坯：${p.isSquare ? '边长' : '直径'} ${formatDimension(p.sideOrDiameter, p.displayPrecision)} mm　长度 ${formatDimension(p.length, p.displayPrecision)} mm',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ),
+              Text(
+                p.formatDisplayWeight(p.weight),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: kSpace8),
-          Expanded(
-            child: Text(
-              '毛坯：${p.isSquare ? '边长' : '直径'} ${p.sideOrDiameter.toStringAsFixed(0)} mm　长度 ${p.length.toStringAsFixed(0)} mm',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          if (p.cumulativeLoss > 1e-6) ...[
+            const SizedBox(height: kSpace2),
+            Text(
+              '累计损耗 ${(p.cumulativeLoss * 100).toStringAsFixed(1)}% · 净重 ${p.formatDisplayWeight(p.netWeightKg)}',
+              style: TextStyle(fontSize: 10.5, color: cs.outline),
             ),
-          ),
-          Text(
-            '${formatWeightText(p.displayWeightForUnit())} ${p.weightUnitLabel}',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurface,
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -123,6 +135,7 @@ class _StepCard extends StatelessWidget {
     final deformation = p.sequenceStepDeformation(index);
     final aspectRatio = p.sequenceStepAspectRatio(index);
     final stepStep = p.sliderStep.toDouble();
+    final stats = p.sequenceStepStats(index);
 
     return Dismissible(
       key: ValueKey(step.id),
@@ -150,45 +163,83 @@ class _StepCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 最左侧：形状按钮（点击弹出 5 种形状选择框）
-            StepShapeButton(
-              shape: shape,
-              onSelected: (s) => p.setSequenceStepShape(index, s),
-            ),
-            const SizedBox(width: kSpace8),
-            if (squareRound) ...[
-              // 方坯/圆坯：镦/拔 + 边长(直径) + 长度 + 变形/高径比
-              SizedBox(
-                width: 26,
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: label == '-' ? cs.outline : cs.onSurface,
+            // 整行等高：字段、形状按钮、镦/拔与右侧信息列在同一高度内对齐
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 最左侧：形状按钮（点击弹出 5 种形状选择框）
+                  StepShapeButton(
+                    shape: shape,
+                    onSelected: (s) => p.setSequenceStepShape(index, s),
                   ),
-                ),
+                  const SizedBox(width: kSpace8),
+                  if (squareRound) ...[
+                    // 方坯/圆坯：镦/拔 + 边长(直径) + 长度 + 变形/高径比/损耗
+                    Center(
+                      child: SizedBox(
+                        width: 26,
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: label == '-' ? cs.outline : cs.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: kSpace6),
+                    Expanded(child: _field(context, p, cs, 0, stepStep)),
+                    const SizedBox(width: kSpace6),
+                    Expanded(child: _field(context, p, cs, 1, stepStep)),
+                    const SizedBox(width: kSpace6),
+                    Center(
+                      child: SizedBox(
+                        width: 62,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _deformationInfo(cs, deformation, aspectRatio),
+                            const SizedBox(height: 1),
+                            _lossField(p, oneLine: true),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    // 成品形状：3 或 4 个尺寸参数 + 右侧损耗
+                    for (var f = 0; f < shape.fieldCount; f++) ...[
+                      if (f > 0) const SizedBox(width: kSpace6),
+                      Expanded(
+                        child: _field(
+                          context,
+                          p,
+                          cs,
+                          f,
+                          stepStep,
+                          compact: true,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: kSpace6),
+                    Center(
+                      child: SizedBox(
+                        width: 36,
+                        child: _lossField(p),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(width: kSpace6),
-              Expanded(child: _field(p, cs, 0, stepStep)),
-              const SizedBox(width: kSpace6),
-              Expanded(child: _field(p, cs, 1, stepStep)),
-              const SizedBox(width: kSpace6),
-              SizedBox(
-                width: 62,
-                child: _deformationInfo(cs, deformation, aspectRatio),
-              ),
-            ] else ...[
-              // 成品形状：3 或 4 个尺寸参数等宽平分
-              for (var f = 0; f < shape.fieldCount; f++) ...[
-                if (f > 0) const SizedBox(width: kSpace6),
-                Expanded(
-                  child: _field(p, cs, f, stepStep, compact: true),
-                ),
-              ],
+            ),
+            if (stats.isNotEmpty) ...[
+              const SizedBox(height: kSpace6),
+              _statsRow(cs, stats),
             ],
           ],
         ),
@@ -196,14 +247,54 @@ class _StepCard extends StatelessWidget {
     );
   }
 
+  /// 卡片右侧的损耗输入：有变形信息时一行“损耗：xx%”，单独放置时两行。
+  Widget _lossField(ForgingProvider p, {bool oneLine = false}) {
+    return DragNumberField(
+      label: oneLine ? '损耗：' : '损耗',
+      value: p.sequenceStepLossPercent(index),
+      min: 0,
+      max: 50,
+      unit: '',
+      step: 1,
+      decimals: 1,
+      bare: true,
+      dense: oneLine,
+      enableDrag: false,
+      formatValue: (v) => '${v.toStringAsFixed(1)}%',
+      onChanged: (v) => p.setSequenceStepLoss(index, v) == StepEditResult.ok,
+    );
+  }
+
+  /// 成品形状卡片的派生信息：净重与形状特征值（居中显示）。
+  Widget _statsRow(ColorScheme cs, List<StepStat> stats) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: kSpace12,
+      runSpacing: 2,
+      children: [
+        for (final stat in stats)
+          Text(
+            '${stat.label} ${stat.value}',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              color: cs.outline,
+            ),
+          ),
+      ],
+    );
+  }
+
   /// 单个尺寸输入框（主动尺寸右上角带小圆点，与毛坯卡片一致）。
   Widget _field(
+    BuildContext context,
     ForgingProvider p,
     ColorScheme cs,
     int field,
     double stepStep, {
     bool compact = false,
   }) {
+    var lastResult = StepEditResult.ok;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -215,7 +306,15 @@ class _StepCard extends StatelessWidget {
           unit: 'mm',
           step: stepStep,
           compact: compact,
-          onChanged: (v) => p.setSequenceStepField(index, field, v),
+          decimals: p.displayDecimals,
+          onChanged: (v) {
+            lastResult = p.setSequenceStepField(index, field, v);
+            return lastResult == StepEditResult.ok;
+          },
+          onRejected: (fromDrag) {
+            if (fromDrag) return;
+            _showRejectMessage(context, p.sequenceStepShape(index), lastResult);
+          },
         ),
         if (p.sequenceStepFieldIsActive(index, field))
           Positioned(
@@ -232,6 +331,31 @@ class _StepCard extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  /// 输入被拒绝时给出原因提示（拖动时不弹，只做字段标红与震动）。
+  void _showRejectMessage(
+    BuildContext context,
+    StepShape shape,
+    StepEditResult result,
+  ) {
+    final message = result == StepEditResult.invalidValue
+        ? '尺寸无效或过小'
+        : switch (shape) {
+            StepShape.ring => '内外径组合无法满足体积守恒',
+            StepShape.stepped => '该段体积已超过总可用体积',
+            _ => '该尺寸组合无法满足体积守恒',
+          };
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1600),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   /// 变形百分比 + 变形后高径比；无法计算时显示 "-"。
@@ -251,13 +375,13 @@ class _StepCard extends StatelessWidget {
                 : '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: cs.onSurfaceVariant,
             ),
           ),
         ),
-        const SizedBox(height: kSpace2),
+        const SizedBox(height: 1),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -266,7 +390,7 @@ class _StepCard extends StatelessWidget {
                 : '高径比 ${aspectRatio.toStringAsFixed(2)}',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.w500,
               color: cs.outline,
             ),

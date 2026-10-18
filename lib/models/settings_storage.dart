@@ -15,7 +15,7 @@ class StoredData {
     required this.length,
     required this.shapeType,
     required this.sliderStep,
-    required this.displayRounding,
+    required this.displayPrecision,
     required this.deformationMode,
     required this.aspectRatioMode,
     required this.density,
@@ -24,6 +24,9 @@ class StoredData {
     required this.themeColorName,
     required this.alloyGrades,
     required this.weightUnit,
+    required this.weightDisplayMode,
+    required this.animationsEnabled,
+    required this.hapticsEnabled,
     required this.seqSteps,
     required this.schemes,
   });
@@ -34,7 +37,7 @@ class StoredData {
   final double length;
   final ShapeType shapeType;
   final int sliderStep;
-  final int displayRounding;
+  final double displayPrecision;
   final DeformationMode deformationMode;
   final AspectRatioMode aspectRatioMode;
   final double density;
@@ -43,6 +46,9 @@ class StoredData {
   final String themeColorName;
   final List<AlloyGrade> alloyGrades;
   final WeightUnit weightUnit;
+  final WeightDisplayMode weightDisplayMode;
+  final bool animationsEnabled;
+  final bool hapticsEnabled;
 
   /// 序列卡片快照（形状 + 尺寸），已过滤非法项。
   final List<StepSnapshot> seqSteps;
@@ -121,7 +127,7 @@ class SettingsStorage {
       length: length,
       shapeType: shapeType,
       sliderStep: prefs.getInt('sliderStep') ?? 5,
-      displayRounding: prefs.getInt('displayRounding') ?? 1,
+      displayPrecision: _parseDisplayPrecision(prefs),
       deformationMode:
           DeformationMode.values.asNameMap()[
               prefs.getString('deformationMode')] ??
@@ -140,6 +146,12 @@ class SettingsStorage {
       weightUnit:
           WeightUnit.values.asNameMap()[prefs.getString('weightUnit')] ??
           WeightUnit.kg,
+      weightDisplayMode:
+          WeightDisplayMode.values.asNameMap()[prefs
+              .getString('weightDisplayMode')] ??
+          WeightDisplayMode.auto,
+      animationsEnabled: prefs.getBool('animationsEnabled') ?? true,
+      hapticsEnabled: prefs.getBool('hapticsEnabled') ?? true,
       seqSteps: _parseSeqSteps(prefs, volume),
       schemes: _parseSchemes(prefs),
     );
@@ -150,6 +162,15 @@ class SettingsStorage {
       if (g.name == name) return g;
     }
     return null;
+  }
+
+  /// 显示精度：优先读取新键，兼容旧版整数取整设置。
+  static double _parseDisplayPrecision(SharedPreferences prefs) {
+    final raw = prefs.get('displayPrecision');
+    if (raw is num && raw.isFinite && raw > 0) return raw.toDouble();
+    final legacy = prefs.getInt('displayRounding');
+    if (legacy != null && legacy > 0) return legacy.toDouble();
+    return 1;
   }
 
   static String _resolveThemeColor(String? saved) {
@@ -236,7 +257,9 @@ class SettingsStorage {
 
   void saveSettings(AppSettings s) {
     _save('sliderStep', s.sliderStep);
-    _save('displayRounding', s.displayRounding);
+    _save('displayPrecision', s.displayPrecision);
+    // 兼容旧版本：继续写整数取整键，便于回退旧代码时正常读取。
+    _save('displayRounding', s.displayPrecision >= 1 ? s.displayPrecision.round() : 1);
     _save('deformationMode', s.deformationMode.name);
     _save('aspectRatioMode', s.aspectRatioMode.name);
     _save('density', s.density);
@@ -244,6 +267,9 @@ class SettingsStorage {
     _save('themeMode', s.themeMode.name);
     _save('themeColor', s.themeColorName);
     _save('weightUnit', s.weightUnit.name);
+    _save('weightDisplayMode', s.weightDisplayMode.name);
+    _save('animationsEnabled', s.animationsEnabled);
+    _save('hapticsEnabled', s.hapticsEnabled);
     _save('alloyGrades', [
       for (final g in s.alloyGrades) '${g.name}|${g.density}',
     ]);

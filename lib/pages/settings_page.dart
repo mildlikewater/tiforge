@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_info.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_experience.dart';
 import '../widgets/settings_widgets.dart';
 import 'grade_page.dart';
 
@@ -113,6 +113,35 @@ class _SettingsPageState extends State<SettingsPage> {
 
               const Divider(height: kSpace32),
 
+              // Section: Motion & Haptics
+              _sectionHeader('动效与反馈', cs),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: p.animationsEnabled,
+                onChanged: (v) => p.setAnimationsEnabled(v),
+                secondary: const Icon(Icons.animation, size: 20),
+                title: const Text('界面动画', style: TextStyle(fontSize: 14)),
+                subtitle: const Text(
+                  '关闭后页面切换、面板与选择动画立即完成',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: p.hapticsEnabled,
+                onChanged: (v) => p.setHapticsEnabled(v),
+                secondary: const Icon(Icons.vibration, size: 20),
+                title: const Text('触觉反馈', style: TextStyle(fontSize: 14)),
+                subtitle: const Text(
+                  '按键、切换与拖动时的震动',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+
+              const Divider(height: kSpace32),
+
               // Section: Slider Step
               _sectionHeader('滑动调节步长 (mm)', cs),
               SegmentedToggle<int>(
@@ -124,13 +153,43 @@ class _SettingsPageState extends State<SettingsPage> {
 
               const Divider(height: kSpace32),
 
-              // Section: Display Rounding
-              _sectionHeader('取整规则', cs),
-              SegmentedToggle<int>(
-                value: p.displayRounding,
-                options: const [1, 5, 10],
-                labelFormatter: (v) => '$v',
-                onChanged: (v) => p.setDisplayRounding(v),
+              // Section: Display Precision
+              _sectionHeader('显示精度 / 取整 (mm)', cs),
+              SegmentedToggle<double>(
+                value: p.displayPrecision,
+                options: const [0.1, 1, 5, 10],
+                labelFormatter: (v) =>
+                    v < 1 ? v.toStringAsFixed(1) : v.toStringAsFixed(0),
+                onChanged: (v) => p.setDisplayPrecision(v),
+              ),
+              const SizedBox(height: kSpace6),
+              Text(
+                '0.1 时尺寸保留 1 位小数（小键盘可输入小数点）；1/5/10 时按整数取整',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+
+              const Divider(height: kSpace32),
+
+              // Section: Weight Display Unit
+              _sectionHeader('重量显示单位', cs),
+              SegmentedToggle<WeightDisplayMode>(
+                value: p.weightDisplayMode,
+                options: const [
+                  WeightDisplayMode.auto,
+                  WeightDisplayMode.kg,
+                  WeightDisplayMode.g,
+                ],
+                labelFormatter: (m) => switch (m) {
+                  WeightDisplayMode.auto => '自动',
+                  WeightDisplayMode.kg => 'kg',
+                  WeightDisplayMode.g => 'g',
+                },
+                onChanged: (v) => p.setWeightDisplayMode(v),
+              ),
+              const SizedBox(height: kSpace6),
+              Text(
+                '只影响只读重量（净重、毛坯摘要）：自动时小于 1 kg 用 g；输入框单位仍由重量旁的 kg/g 胶囊切换',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
 
               const Divider(height: kSpace32),
@@ -318,7 +377,7 @@ class _ThemeColorPicker extends StatelessWidget {
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {
-                HapticFeedback.lightImpact();
+                AppExperience.of(context).light();
                 onChanged(o.name);
               },
               child: Column(

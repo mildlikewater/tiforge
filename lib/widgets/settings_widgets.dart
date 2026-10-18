@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_experience.dart';
 
 /// 分段选择组件，点击某一段即选中该段。
 class SegmentedToggle<T> extends StatelessWidget {
@@ -20,6 +20,7 @@ class SegmentedToggle<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final experience = AppExperience.of(context);
     final n = options.length;
     final selectedIndex = options.indexOf(value).clamp(0, n - 1);
 
@@ -40,7 +41,10 @@ class SegmentedToggle<T> extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               AnimatedAlign(
-                duration: const Duration(milliseconds: 400),
+                duration: experience.motion(
+                  context,
+                  const Duration(milliseconds: 400),
+                ),
                 curve: Curves.elasticOut,
                 alignment: _alignmentForIndex(selectedIndex, n),
                 child: Container(
@@ -59,15 +63,18 @@ class SegmentedToggle<T> extends StatelessWidget {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        experience.light();
                         onChanged(options[i]);
                       },
                       child: SizedBox(
                         height: double.infinity,
                         child: Center(
                           child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 250),
-                            style: TextStyle(
+                            duration: experience.motion(
+                              context,
+                              const Duration(milliseconds: 250),
+                            ),
+                            style: DefaultTextStyle.of(context).style.copyWith(
                               fontSize: selected ? 15 : 13,
                               fontWeight: selected
                                   ? FontWeight.w700

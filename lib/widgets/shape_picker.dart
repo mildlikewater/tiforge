@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/forge_types.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_experience.dart';
 
 /// 形状图标：用几何线稿绘制五种卡片形状（方坯/圆坯/板坯/环管/台阶）。
 class StepShapeIcon extends StatelessWidget {
@@ -99,8 +99,8 @@ class StepShapeButton extends StatefulWidget {
     super.key,
     required this.shape,
     required this.onSelected,
-    this.width = 44,
-    this.height = 34,
+    this.width = 54,
+    this.height = 52,
   });
 
   final StepShape shape;
@@ -124,8 +124,9 @@ class _StepShapeButtonState extends State<StepShapeButton> {
       anchor: rect,
       current: widget.shape,
     );
+    if (!mounted) return;
     if (selected != null && selected != widget.shape) {
-      HapticFeedback.selectionClick();
+      AppExperience.of(context).select();
       widget.onSelected(selected);
     }
   }
@@ -143,7 +144,7 @@ class _StepShapeButtonState extends State<StepShapeButton> {
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
+            color: cs.surfaceContainerHighest.withAlpha(120),
             borderRadius: BorderRadius.circular(kRadius12),
             border: Border.all(
               color: cs.outlineVariant.withAlpha(140),
@@ -153,7 +154,7 @@ class _StepShapeButtonState extends State<StepShapeButton> {
           child: Center(
             child: StepShapeIcon(
               widget.shape,
-              size: 20,
+              size: 24,
               color: cs.primary,
             ),
           ),
@@ -170,6 +171,7 @@ Future<StepShape?> showStepShapePicker(
   required StepShape current,
 }) async {
   final media = MediaQuery.of(context);
+  final experience = AppExperience.of(context);
   final size = media.size;
   final padding = media.padding;
   const width = 252.0;
@@ -193,7 +195,10 @@ Future<StepShape?> showStepShapePicker(
     barrierDismissible: true,
     barrierLabel: '选择形状',
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 150),
+    transitionDuration: experience.motion(
+      context,
+      const Duration(milliseconds: 150),
+    ),
     pageBuilder: (dialogContext, _, _) => Stack(
       children: [
         Positioned(

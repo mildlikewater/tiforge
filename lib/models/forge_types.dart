@@ -43,6 +43,26 @@ enum ParamType { weight, side, length }
 /// 理论重量显示单位。
 enum WeightUnit { kg, g }
 
+/// 只读重量的显示单位模式（不影响输入单位）。
+enum WeightDisplayMode {
+  /// 自动：小于 1 kg 用 g，否则用 kg。
+  auto,
+
+  /// 固定 kg。
+  kg,
+
+  /// 固定 g。
+  g,
+}
+
+/// 卡片派生信息（标签 + 已格式化的数值），供卡片底部展示。
+class StepStat {
+  const StepStat(this.label, this.value);
+
+  final String label;
+  final String value;
+}
+
 /// 主题模式：浅色 / 深色 / 跟随系统。
 enum ThemeModeSetting { light, dark, system }
 
@@ -124,4 +144,12 @@ String formatWeightText(double v) {
     if (remaining > 0 && remaining % 3 == 0) buf.write(' ');
   }
   return buf.toString();
+}
+
+/// 按显示精度格式化尺寸：精度小于 1 时保留 1 位小数，否则整数。
+String formatDimension(double v, double precision) {
+  if (!v.isFinite) return '--';
+  final decimals = precision > 0 && precision < 1 ? 1 : 0;
+  final rounded = precision > 0 ? (v / precision).round() * precision : v;
+  return rounded.toStringAsFixed(decimals);
 }

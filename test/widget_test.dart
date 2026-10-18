@@ -66,7 +66,10 @@ Future<void> _enterBase(WidgetTester tester) async {
 }
 
 Future<void> _addCard(WidgetTester tester) async {
-  await tester.tap(find.text('新增一步'));
+  final button = find.text('新增一步');
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
   await tester.pumpAndSettle();
 }
 
@@ -79,9 +82,9 @@ void main() {
     expect(find.text('计算'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
 
-    // 胶囊宽度为屏幕 1/2 且水平居中（屏幕宽 800 → 胶囊宽 400，中心 x=400）
+    // 胶囊宽度为屏幕 65% 且水平居中（屏幕宽 800 → 胶囊宽 520，中心 x=400）
     final capsule = tester.getRect(find.byType(BackdropFilter));
-    expect(capsule.width, closeTo(400, 1));
+    expect(capsule.width, closeTo(520, 1));
     expect(capsule.center.dx, closeTo(400, 1));
   });
 
@@ -416,11 +419,19 @@ void main() {
     // 设置页切换为：锻造惯例 + 边长
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('锻造惯例'));
+    await tester.dragUntilVisible(
+      find.text('锻造惯例'),
+      find.byType(ListView),
+      const Offset(0, -150),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('锻造惯例'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('边长'));
+    await tester.dragUntilVisible(
+      find.text('边长'),
+      find.byType(ListView),
+      const Offset(0, -150),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('边长'));
     await tester.pumpAndSettle();
@@ -710,7 +721,7 @@ void main() {
       findsOneWidget,
     );
 
-    // 计算器布局：数字从下往上增大；底部一行为 0 / 退格 / 对号三格等宽
+    // 默认精度 1mm：4 行键盘（数字 + 0/退格/对号），没有小数点
     final keypadRect = tester.getRect(find.byType(NumberKeypad));
     final zeroBtn = find
         .ancestor(
@@ -757,11 +768,21 @@ void main() {
     expect(zeroRect.width, closeTo(cellWidth, 3));
     expect(backspaceRect.width, closeTo(cellWidth, 3));
     expect(checkRect.width, closeTo(cellWidth, 3));
-    // 最后一行与数字行同高
+    // 各格与数字行同高
     expect(zeroRect.height, closeTo(nineRect.height, 1));
     expect(backspaceRect.height, closeTo(nineRect.height, 1));
     expect(checkRect.height, closeTo(nineRect.height, 1));
+    // 底部一行从左到右：0 / 退格 / 对号
+    expect(checkRect.top, closeTo(zeroRect.top, 1));
+    expect(zeroRect.right, lessThanOrEqualTo(backspaceRect.left));
     expect(backspaceRect.right, lessThanOrEqualTo(checkRect.left));
+    expect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+      findsNothing,
+    );
 
     // 输入 7、0、0 -> 替换全选内容为 700
     await _typeOnKeypad(tester, '700');
@@ -1023,5 +1044,405 @@ void main() {
     final p = ctx.read<ForgingProvider>();
     expect(p.themeModeSetting, ThemeModeSetting.light);
     expect(p.themeColorName, '红色');
+  });
+
+  testWidgets('animation switch zeroes page transition duration', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      const Duration(milliseconds: 400),
+    );
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('界面动画'),
+      find.byType(ListView),
+      const Offset(0, -150),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('界面动画'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      Duration.zero,
+    );
+  });
+
+  testWidgets('haptics switch suppresses keypad vibration', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'hapticsEnabled': false});
+    final haptics = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call);
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    final sideField = _cardSideField();
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+
+    haptics.clear();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('7'),
+      ),
+    );
+    await tester.pump();
+
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('rejected ring input shows reason and keeps value', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {
+          's': 'ring',
+          'v': [507.77, 846.28, 1000.0],
+          'o': [0, 1, 2],
+        },
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final innerField = find.widgetWithText(DragNumberField, '内径');
+    await tester.ensureVisible(innerField);
+    await tester.pumpAndSettle();
+    await tester.tap(innerField);
+    await tester.pumpAndSettle();
+    // 内径 900 ≥ 外径 846.28 → 无法配平
+    await _typeOnKeypad(tester, '900');
+
+    expect(find.text('内外径组合无法满足体积守恒'), findsOneWidget);
+    expect(
+      find.descendant(of: innerField, matching: find.text('508')),
+      findsOneWidget,
+    );
+
+    // 等待提示条自动消失，避免遗留计时器
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('finished cards show net weight and shape stat', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'plate', 'v': [1000.0, 848.53, 424.26], 'o': [0, 1, 2]},
+        {'s': 'ring', 'v': [507.77, 846.28, 1000.0], 'o': [0, 1, 2]},
+        {'s': 'stepped', 'v': [677.03, 500.0, 677.03, 500.0], 'o': [0, 1, 2, 3]},
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('净重 1624 kg'), findsNWidgets(3));
+    expect(find.text('断面 849×424'), findsOneWidget);
+    expect(find.text('壁厚 169 mm'), findsOneWidget);
+    expect(find.text('总长 1000 mm'), findsOneWidget);
+  });
+
+  testWidgets('loss field updates card volume and summary', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final lossField = find.widgetWithText(DragNumberField, '损耗：');
+    await tester.ensureVisible(lossField);
+    await tester.pumpAndSettle();
+    await tester.tap(lossField);
+    await tester.pumpAndSettle();
+    // 损耗键盘始终带小数点
+    expect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+      findsOneWidget,
+    );
+    await _typeOnKeypad(tester, '5');
+
+    expect(
+      find.descendant(of: lossField, matching: find.text('5.0%')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('累计损耗 5.0%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(DragNumberField, '长度'),
+        matching: find.text('950'),
+      ),
+      findsOneWidget,
+    );
+
+    // 支持 0.1% 的损耗小数
+    await tester.tap(lossField);
+    await tester.pumpAndSettle();
+    await _tapKeypadDigits(tester, '2');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+    );
+    await tester.pump();
+    await _tapKeypadDigits(tester, '5');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: lossField, matching: find.text('2.5%')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(DragNumberField, '长度'),
+        matching: find.text('975'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('solver tab reverses billet from product', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('反算毛坯'), findsOneWidget);
+
+    // 结果在列表底部，先滚动到可见
+    await tester.dragUntilVisible(
+      find.text('反算结果'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('所需毛坯重量'), findsOneWidget);
+    // 默认板坯 1000×600×300（V=1.8e8），密度 4.51 → 812 kg；方坯固定长度 1000
+    expect(find.text('812 kg'), findsOneWidget);
+    expect(find.textContaining('方坯 边长 424'), findsOneWidget);
+
+    // 回到顶部切到环/管，显示三个环参数
+    await tester.dragUntilVisible(
+      find.text('环/管'),
+      find.byType(ListView),
+      const Offset(0, 200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('环/管'));
+    await tester.pumpAndSettle();
+    expect(find.text('内径'), findsOneWidget);
+    expect(find.text('外径'), findsOneWidget);
+    expect(find.text('高'), findsOneWidget);
+  });
+
+  testWidgets('square cards show net weight only when last', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('净重 1624 kg'), findsOneWidget);
+  });
+
+  testWidgets('solver derives the other billet dimension', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    await tester.dragUntilVisible(
+      find.text('边长'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+
+    // 成品 1000×600×300（V=1.8e8）：先改边长 500 → 长度 720
+    final sideField = find.widgetWithText(DragNumberField, '边长');
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '500');
+
+    final lengthField = find.widgetWithText(DragNumberField, '长度');
+    expect(
+      find.descendant(of: lengthField, matching: find.text('720')),
+      findsOneWidget,
+    );
+
+    // 再改长度为 800 → 边长 474
+    await tester.tap(lengthField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '800');
+    expect(
+      find.descendant(of: sideField, matching: find.text('474')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('matrix cells share the same height', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final side = tester.getSize(
+      find.widgetWithText(DragNumberField, '边长 mm'),
+    );
+    final weight = tester.getSize(
+      find.widgetWithText(DragNumberField, '重量'),
+    );
+    final length = tester.getSize(
+      find.widgetWithText(DragNumberField, '长度 mm'),
+    );
+    final toggle = tester.getSize(
+      find.byKey(const ValueKey('matrixShapeToggle')),
+    );
+
+    expect(weight.height, closeTo(side.height, 0.5));
+    expect(length.height, closeTo(side.height, 0.5));
+    expect(toggle.height, closeTo(side.height, 0.5));
+  });
+
+  testWidgets('keypad decimal input keeps one decimal place', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'displayPrecision': 0.1,
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final sideField = find.widgetWithText(DragNumberField, '边长 mm');
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    // 精度 0.1：5 行键盘，含小数点，对号整行
+    expect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+      findsOneWidget,
+    );
+    await _tapKeypadDigits(tester, '605');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+    );
+    await tester.pump();
+    await _tapKeypadDigits(tester, '5');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('605.5'), findsWidgets);
+    expect(find.textContaining('边长 605.5 mm'), findsOneWidget);
+
+    // 第二个小数点被忽略：输入 70..5 得到 70.5
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _tapKeypadDigits(tester, '70');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NumberKeypad),
+          matching: find.text('.'),
+        ),
+      );
+      await tester.pump();
+    }
+    await _tapKeypadDigits(tester, '5');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: sideField, matching: find.text('70.5')),
+      findsOneWidget,
+    );
   });
 }
