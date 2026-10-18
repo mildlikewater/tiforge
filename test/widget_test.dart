@@ -718,7 +718,7 @@ void main() {
       findsOneWidget,
     );
 
-    // 计算器布局：数字从下往上增大；底部一行为 0 / 退格 / 对号三格等宽
+    // 3 列 5 行：第 4 行为 0 / 小数点 / 退格，第 5 行为整行对号
     final keypadRect = tester.getRect(find.byType(NumberKeypad));
     final zeroBtn = find
         .ancestor(
@@ -762,14 +762,23 @@ void main() {
     final nineRect = tester.getRect(nineBtn);
     // 内边距 8×2 + 两个 6 的间隔，剩余宽度三等分
     final cellWidth = (keypadRect.width - 28) / 3;
+    final dotRect = tester.getRect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+    );
     expect(zeroRect.width, closeTo(cellWidth, 3));
     expect(backspaceRect.width, closeTo(cellWidth, 3));
-    expect(checkRect.width, closeTo(cellWidth, 3));
-    // 最后一行与数字行同高
+    expect(checkRect.width, closeTo(keypadRect.width - 16, 3));
+    // 各格与数字行同高
     expect(zeroRect.height, closeTo(nineRect.height, 1));
     expect(backspaceRect.height, closeTo(nineRect.height, 1));
     expect(checkRect.height, closeTo(nineRect.height, 1));
-    expect(backspaceRect.right, lessThanOrEqualTo(checkRect.left));
+    // 第 4 行从左到右：0 / 小数点 / 退格；对号独占第 5 行
+    expect(zeroRect.right, lessThanOrEqualTo(dotRect.left));
+    expect(dotRect.right, lessThanOrEqualTo(backspaceRect.left));
+    expect(checkRect.top, greaterThanOrEqualTo(zeroRect.bottom));
 
     // 输入 7、0、0 -> 替换全选内容为 700
     await _typeOnKeypad(tester, '700');
@@ -1140,5 +1149,69 @@ void main() {
     // 等待提示条自动消失，避免遗留计时器
     await tester.pump(const Duration(milliseconds: 2000));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('keypad decimal input keeps one decimal place', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'displayPrecision': 0.1,
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final sideField = find.widgetWithText(DragNumberField, '边长 mm');
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _tapKeypadDigits(tester, '605');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+    );
+    await tester.pump();
+    await _tapKeypadDigits(tester, '5');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('605.5'), findsWidgets);
+    expect(find.textContaining('边长 605.5 mm'), findsOneWidget);
+
+    // 第二个小数点被忽略：输入 70..5 得到 70.5
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _tapKeypadDigits(tester, '70');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NumberKeypad),
+          matching: find.text('.'),
+        ),
+      );
+      await tester.pump();
+    }
+    await _tapKeypadDigits(tester, '5');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: sideField, matching: find.text('70.5')),
+      findsOneWidget,
+    );
   });
 }

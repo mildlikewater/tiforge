@@ -89,7 +89,7 @@ class _BaseSummary extends StatelessWidget {
           const SizedBox(width: kSpace8),
           Expanded(
             child: Text(
-              '毛坯：${p.isSquare ? '边长' : '直径'} ${p.sideOrDiameter.toStringAsFixed(0)} mm　长度 ${p.length.toStringAsFixed(0)} mm',
+              '毛坯：${p.isSquare ? '边长' : '直径'} ${formatDimension(p.sideOrDiameter, p.displayPrecision)} mm　长度 ${formatDimension(p.length, p.displayPrecision)} mm',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ),
@@ -217,6 +217,7 @@ class _StepCard extends StatelessWidget {
           unit: 'mm',
           step: stepStep,
           compact: compact,
+          decimals: p.displayDecimals,
           onChanged: (v) {
             lastResult = p.setSequenceStepField(index, field, v);
             return lastResult == StepEditResult.ok;

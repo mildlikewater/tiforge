@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import '../theme/app_experience.dart';
 
-/// 本软件自带数字小键盘：3 列 4 排，包含 0-9、红色退格与绿色对号。
-/// 按计算器习惯排列（数字从下往上增大），底部一行为 0 / 退格 / 对号三格等宽等高。
+/// 本软件自带数字小键盘：3 列 5 排，包含 0-9、小数点、红色退格与绿色对号。
+/// 按计算器习惯排列（数字从下往上增大），末尾两行为 [0][·][退格] 与整行对号；
+/// 总高度与旧版一致，行高相应压缩，保证与数字行等高。
 class NumberKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
+  final VoidCallback onDecimal;
   final VoidCallback onBackspace;
   final VoidCallback onConfirm;
 
   const NumberKeypad({
     super.key,
     required this.onDigit,
+    required this.onDecimal,
     required this.onBackspace,
     required this.onConfirm,
   });
@@ -24,7 +27,7 @@ class NumberKeypad extends StatelessWidget {
       elevation: 12,
       borderRadius: BorderRadius.circular(16),
       color: cs.surfaceContainerHighest.withAlpha(255),
-      // 底部少留 2：最后一行自带 6 的行间距，使四行格子等高且四周留白均匀。
+      // 底部少留 2：最后一行自带 6 的行间距，使各行格子等高且四周留白均匀。
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
         child: Column(
@@ -32,7 +35,44 @@ class NumberKeypad extends StatelessWidget {
             _digitRow(cs, experience, const ['7', '8', '9']),
             _digitRow(cs, experience, const ['4', '5', '6']),
             _digitRow(cs, experience, const ['1', '2', '3']),
-            _bottomRow(cs, experience),
+            _row(
+              Row(
+                children: [
+                  Expanded(child: _digitButton(cs, experience, '0')),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _symbolButton(
+                      cs,
+                      experience,
+                      '.',
+                      onDecimal,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _actionButton(
+                      experience: experience,
+                      color: Colors.red.shade600,
+                      icon: Icons.arrow_back,
+                      iconSize: 24,
+                      onTap: onBackspace,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _row(
+              SizedBox(
+                width: double.infinity,
+                child: _actionButton(
+                  experience: experience,
+                  color: Colors.green.shade600,
+                  icon: Icons.check_rounded,
+                  iconSize: 30,
+                  onTap: onConfirm,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -49,7 +89,11 @@ class NumberKeypad extends StatelessWidget {
     );
   }
 
-  Widget _digitRow(ColorScheme cs, AppExperience experience, List<String> digits) {
+  Widget _digitRow(
+    ColorScheme cs,
+    AppExperience experience,
+    List<String> digits,
+  ) {
     return _row(
       Row(
         children: [
@@ -62,37 +106,21 @@ class NumberKeypad extends StatelessWidget {
     );
   }
 
-  Widget _bottomRow(ColorScheme cs, AppExperience experience) {
-    return _row(
-      Row(
-        children: [
-          Expanded(child: _digitButton(cs, experience, '0')),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _actionButton(
-              experience: experience,
-              color: Colors.red.shade600,
-              icon: Icons.arrow_back,
-              iconSize: 26,
-              onTap: onBackspace,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _actionButton(
-              experience: experience,
-              color: Colors.green.shade600,
-              icon: Icons.check_rounded,
-              iconSize: 30,
-              onTap: onConfirm,
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _digitButton(
+    ColorScheme cs,
+    AppExperience experience,
+    String digit,
+  ) {
+    return _symbolButton(cs, experience, digit, () => onDigit(digit));
   }
 
-  Widget _digitButton(ColorScheme cs, AppExperience experience, String digit) {
+  /// 数字 / 小数点按键：同样的底色与尺寸。
+  Widget _symbolButton(
+    ColorScheme cs,
+    AppExperience experience,
+    String text,
+    VoidCallback onTap,
+  ) {
     return Material(
       color: cs.surface,
       borderRadius: BorderRadius.circular(12),
@@ -100,11 +128,11 @@ class NumberKeypad extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           experience.select();
-          onDigit(digit);
+          onTap();
         },
         child: Center(
           child: Text(
-            digit,
+            text,
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w600,
@@ -116,7 +144,7 @@ class NumberKeypad extends StatelessWidget {
     );
   }
 
-  /// 底部动作格（退格 / 对号）：与数字格同尺寸，纯色底 + 白色图标。
+  /// 底部动作格（退格 / 对号）：纯色底 + 白色图标。
   Widget _actionButton({
     required AppExperience experience,
     required Color color,

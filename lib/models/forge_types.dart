@@ -125,3 +125,11 @@ String formatWeightText(double v) {
   }
   return buf.toString();
 }
+
+/// 按显示精度格式化尺寸：精度小于 1 时保留 1 位小数，否则整数。
+String formatDimension(double v, double precision) {
+  if (!v.isFinite) return '--';
+  final decimals = precision > 0 && precision < 1 ? 1 : 0;
+  final rounded = precision > 0 ? (v / precision).round() * precision : v;
+  return rounded.toStringAsFixed(decimals);
+}

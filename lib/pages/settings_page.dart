@@ -153,13 +153,19 @@ class _SettingsPageState extends State<SettingsPage> {
 
               const Divider(height: kSpace32),
 
-              // Section: Display Rounding
-              _sectionHeader('取整规则', cs),
-              SegmentedToggle<int>(
-                value: p.displayRounding,
-                options: const [1, 5, 10],
-                labelFormatter: (v) => '$v',
-                onChanged: (v) => p.setDisplayRounding(v),
+              // Section: Display Precision
+              _sectionHeader('显示精度 / 取整 (mm)', cs),
+              SegmentedToggle<double>(
+                value: p.displayPrecision,
+                options: const [0.1, 1, 5, 10],
+                labelFormatter: (v) =>
+                    v < 1 ? v.toStringAsFixed(1) : v.toStringAsFixed(0),
+                onChanged: (v) => p.setDisplayPrecision(v),
+              ),
+              const SizedBox(height: kSpace6),
+              Text(
+                '0.1 时尺寸保留 1 位小数（小键盘可输入小数点）；1/5/10 时按整数取整',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
 
               const Divider(height: kSpace32),

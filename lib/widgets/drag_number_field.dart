@@ -32,6 +32,9 @@ class DragNumberField extends StatefulWidget {
 
   /// 紧凑模式：缩小内边距与字号，用于 3~4 个参数并排的成品形状卡片。
   final bool compact;
+
+  /// 数值显示的小数位（0 或 1），与显示精度档位一致。
+  final int decimals;
   final String Function(double)? formatValue;
 
   const DragNumberField({
@@ -48,6 +51,7 @@ class DragNumberField extends StatefulWidget {
     this.enabled = true,
     this.enableDrag = true,
     this.compact = false,
+    this.decimals = 0,
     this.formatValue,
   });
 
@@ -112,7 +116,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
     final cs = Theme.of(context).colorScheme;
     final display =
         widget.formatValue?.call(widget.value) ??
-        (widget.value.isFinite ? widget.value.toStringAsFixed(0) : '--');
+        (widget.value.isFinite
+            ? widget.value.toStringAsFixed(widget.decimals)
+            : '--');
 
     return Opacity(
       opacity: _usable ? 1 : 0.45,
@@ -279,7 +285,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
     final xTop = math.max(4.0, fieldTop - 12);
 
     _editCtrl.text = widget.value.isFinite
-        ? widget.value.toStringAsFixed(0)
+        ? widget.value.toStringAsFixed(widget.decimals)
         : '';
     _editCtrl.selection = TextSelection(
       baseOffset: 0,
@@ -322,6 +328,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
             height: keypadH,
             child: NumberKeypad(
               onDigit: _insertDigit,
+              onDecimal: _insertDecimal,
               onBackspace: _deleteChar,
               onConfirm: _commitEdit,
             ),
@@ -334,21 +341,47 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   void _insertDigit(String digit) {
-    if (_editCtrl.text == '0') {
+    final text = _editCtrl.text;
+    if (text == '0') {
       _editCtrl.text = digit;
-      _editCtrl.selection = TextSelection.collapsed(offset: 1);
+      _editCtrl.selection = const TextSelection.collapsed(offset: 1);
       return;
     }
     final sel = _editCtrl.selection;
     if (sel.isValid && sel.start != sel.end) {
-      final newText = _editCtrl.text.replaceRange(sel.start, sel.end, digit);
+      final newText = text.replaceRange(sel.start, sel.end, digit);
       _editCtrl.text = newText;
       _editCtrl.selection = TextSelection.collapsed(offset: sel.start + 1);
-    } else {
-      final newText = _editCtrl.text + digit;
-      _editCtrl.text = newText;
-      _editCtrl.selection = TextSelection.collapsed(offset: newText.length);
+      return;
     }
+    final offset = sel.isValid ? sel.start : text.length;
+    // 小数位最多 2 位。
+    final dot = text.indexOf('.');
+    if (dot >= 0 && offset > dot && text.length - dot - 1 >= 2) return;
+    final newText = text.replaceRange(offset, offset, digit);
+    _editCtrl.text = newText;
+    _editCtrl.selection = TextSelection.collapsed(offset: offset + 1);
+  }
+
+  /// 小数点：已有小数点则忽略；空文本或有选区时输入 "0."。
+  void _insertDecimal() {
+    final text = _editCtrl.text;
+    final sel = _editCtrl.selection;
+    if (sel.isValid && sel.start != sel.end) {
+      _editCtrl.text = '0.';
+      _editCtrl.selection = const TextSelection.collapsed(offset: 2);
+      return;
+    }
+    if (text.contains('.')) return;
+    if (text.isEmpty) {
+      _editCtrl.text = '0.';
+      _editCtrl.selection = const TextSelection.collapsed(offset: 2);
+      return;
+    }
+    final offset = sel.isValid ? sel.start : text.length;
+    final newText = text.replaceRange(offset, offset, '.');
+    _editCtrl.text = newText;
+    _editCtrl.selection = TextSelection.collapsed(offset: offset + 1);
   }
 
   void _clearEdit() {
@@ -375,7 +408,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   void _commitEdit() {
-    final input = double.tryParse(_editCtrl.text);
+    var text = _editCtrl.text;
+    if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+    final input = double.tryParse(text);
     _closeEditing();
     if (input == null || input.isNaN || input.isInfinite) return;
     final clamped = input.clamp(widget.min, widget.max);

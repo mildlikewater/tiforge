@@ -129,7 +129,10 @@ class ForgingProvider extends ChangeNotifier {
   int get sequenceStepCount => seq.count;
 
   int get sliderStep => settings.sliderStep;
-  int get displayRounding => settings.displayRounding;
+  double get displayPrecision => settings.displayPrecision;
+
+  /// 显示小数位（精度小于 1 时为 1，否则 0）。
+  int get displayDecimals => settings.displayDecimals;
   DeformationMode get deformationMode => settings.deformationMode;
   AspectRatioMode get aspectRatioMode => settings.aspectRatioMode;
   double get density => settings.density;
@@ -177,7 +180,7 @@ class ForgingProvider extends ChangeNotifier {
     base.shapeType = data.shapeType;
     settings
       ..sliderStep = data.sliderStep
-      ..displayRounding = data.displayRounding
+      ..displayPrecision = data.displayPrecision
       ..deformationMode = data.deformationMode
       ..aspectRatioMode = data.aspectRatioMode
       ..themeMode = data.themeMode
@@ -206,8 +209,10 @@ class ForgingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDisplayRounding(int v) {
-    settings.displayRounding = v;
+  void setDisplayPrecision(double v) {
+    if (!v.isFinite || v <= 0) return;
+    if (settings.displayPrecision == v) return;
+    settings.displayPrecision = v;
     storage.saveSettings(settings);
     notifyListeners();
   }
@@ -359,7 +364,7 @@ class ForgingProvider extends ChangeNotifier {
 
   /// 卡片第 [field] 个尺寸的显示值（按取整规则取整）。
   double sequenceStepFieldValue(int index, int field) =>
-      seq.stepFieldValue(index, field, settings.displayRounding);
+      seq.stepFieldValue(index, field, settings.displayPrecision);
 
   /// 卡片第 [field] 个尺寸允许的最小输入值（环/管内径可为 0）。
   double sequenceStepFieldMin(int index, int field) =>
@@ -423,7 +428,7 @@ class ForgingProvider extends ChangeNotifier {
       index,
       field,
       v,
-      settings.displayRounding,
+      settings.displayPrecision,
     );
     if (result != StepEditResult.ok) return result;
     _commitSeq('seq:$index:field:$field', before);

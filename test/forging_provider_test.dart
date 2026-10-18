@@ -172,7 +172,7 @@ void main() {
 
     test('顶部输入保持原值，卡片按取整规则取整', () {
       final p = ForgingProvider();
-      p.setDisplayRounding(5);
+      p.setDisplayPrecision(5);
       p.setSideOrDiameter(607);
       p.setLength(1003);
       expect(p.sideOrDiameter, 607);
@@ -185,7 +185,7 @@ void main() {
 
     test('卡片编辑输入按取整规则取整', () {
       final p = ForgingProvider();
-      p.setDisplayRounding(5);
+      p.setDisplayPrecision(5);
       p.setSideOrDiameter(600);
       p.setLength(1000);
       p.addSequenceStep();
@@ -690,7 +690,7 @@ void main() {
       await p.loadSettings();
 
       expect(p.sliderStep, 10);
-      expect(p.displayRounding, 5);
+      expect(p.displayPrecision, 5);
       expect(p.deformationMode, DeformationMode.forgingConvention);
       expect(p.aspectRatioMode, AspectRatioMode.sideLength);
       expect(p.density, 4.43);
@@ -763,8 +763,7 @@ void main() {
       expect(areaAt(p, 1), closeTo(400000, 1e-6));
     });
 
-    test('旧版本环/管尺寸顺序（外径在前）自动迁移', () async {
-      SharedPreferences.setMockInitialValues({
+    test('旧版本环/管尺寸顺序（外径在前）自动迁移', () async {      SharedPreferences.setMockInitialValues({
         'baseSide': 600.0,
         'baseLength': 1000.0,
         'baseWeight': 1623.6,
@@ -785,6 +784,20 @@ void main() {
       expect(s.outer, closeTo(846.28, 1e-6));
       expect(p.sequenceStepFieldLabel(0, 0), '内径');
       expect(s.volume, closeTo(p.volume, 1e-3));
+    });
+
+    test('显示精度支持 0.1 并兼容旧版整数设置', () async {
+      SharedPreferences.setMockInitialValues({'displayPrecision': 0.1});
+      final p = ForgingProvider();
+      await p.loadSettings();
+      expect(p.displayPrecision, 0.1);
+      expect(p.displayDecimals, 1);
+
+      SharedPreferences.setMockInitialValues({'displayRounding': 5});
+      final p2 = ForgingProvider();
+      await p2.loadSettings();
+      expect(p2.displayPrecision, 5);
+      expect(p2.displayDecimals, 0);
     });
   });
 

@@ -33,6 +33,7 @@ class MatrixPanel extends StatelessWidget {
               Expanded(
                 child: _buildParamCell(
                   label: p.isSquare ? '边长 mm' : '直径 mm',
+                  decimals: p.displayDecimals,
                   value: p.sideOrDiameter,
                   active: p.isParamActive(ParamType.side),
                   onChanged: (v) {
@@ -65,6 +66,7 @@ class MatrixPanel extends StatelessWidget {
               Expanded(
                 child: _buildParamCell(
                   label: '长度 mm',
+                  decimals: p.displayDecimals,
                   value: p.length,
                   active: p.isParamActive(ParamType.length),
                   onChanged: (v) {
@@ -89,6 +91,7 @@ class MatrixPanel extends StatelessWidget {
     required ColorScheme cs,
     Widget? suffix,
     String Function(double)? formatValue,
+    int decimals = 0,
   }) {
     return Stack(
       clipBehavior: Clip.none,
@@ -103,6 +106,7 @@ class MatrixPanel extends StatelessWidget {
           step: 1,
           enableDrag: false,
           formatValue: formatValue,
+          decimals: decimals,
           onChanged: onChanged,
         ),
         if (active)

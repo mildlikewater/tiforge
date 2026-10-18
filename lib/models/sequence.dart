@@ -602,19 +602,19 @@ class SequenceController {
   }
 
   /// 卡片第 [field] 个尺寸的显示值（按取整规则取整）。
-  double stepFieldValue(int index, int field, int rounding) {
+  double stepFieldValue(int index, int field, double precision) {
     final s = stepAt(index);
     if (s == null || field < 0 || field >= s.fieldCount) return 0;
-    return roundValue(s.fieldValue(field), rounding);
+    return roundValue(s.fieldValue(field), precision);
   }
 
   /// 修改卡片尺寸并按体积守恒重算被动尺寸；无法配平时不生效。
-  StepEditResult setField(int index, int field, double value, int rounding) {
+  StepEditResult setField(int index, int field, double value, double precision) {
     final s = stepAt(index);
     if (s == null || field < 0 || field >= s.fieldCount) {
       return StepEditResult.invalidValue;
     }
-    final rounded = roundValue(value, rounding);
+    final rounded = roundValue(value, precision);
     if (!rounded.isFinite || rounded < s.minForField(field)) {
       return StepEditResult.invalidValue;
     }
@@ -739,9 +739,9 @@ class SequenceController {
   }
 
   /// 按取整规则取整（供显示与编辑校验复用）。
-  static double roundValue(double v, int rounding) {
-    if (rounding <= 0) return v;
-    return (v / rounding).round() * rounding.toDouble();
+  static double roundValue(double v, double precision) {
+    if (precision <= 0) return v;
+    return (v / precision).round() * precision;
   }
 
   /// 按"保留轴向长度 + 推荐比例"生成目标形状的参数，保证体积守恒。
