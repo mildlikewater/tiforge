@@ -173,9 +173,9 @@ class _StepCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: kSpace6),
-              Expanded(child: _field(p, cs, 0, stepStep)),
+              Expanded(child: _field(context, p, cs, 0, stepStep)),
               const SizedBox(width: kSpace6),
-              Expanded(child: _field(p, cs, 1, stepStep)),
+              Expanded(child: _field(context, p, cs, 1, stepStep)),
               const SizedBox(width: kSpace6),
               SizedBox(
                 width: 62,
@@ -186,7 +186,7 @@ class _StepCard extends StatelessWidget {
               for (var f = 0; f < shape.fieldCount; f++) ...[
                 if (f > 0) const SizedBox(width: kSpace6),
                 Expanded(
-                  child: _field(p, cs, f, stepStep, compact: true),
+                  child: _field(context, p, cs, f, stepStep, compact: true),
                 ),
               ],
             ],
@@ -198,12 +198,14 @@ class _StepCard extends StatelessWidget {
 
   /// 单个尺寸输入框（主动尺寸右上角带小圆点，与毛坯卡片一致）。
   Widget _field(
+    BuildContext context,
     ForgingProvider p,
     ColorScheme cs,
     int field,
     double stepStep, {
     bool compact = false,
   }) {
+    var lastResult = StepEditResult.ok;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -215,7 +217,14 @@ class _StepCard extends StatelessWidget {
           unit: 'mm',
           step: stepStep,
           compact: compact,
-          onChanged: (v) => p.setSequenceStepField(index, field, v),
+          onChanged: (v) {
+            lastResult = p.setSequenceStepField(index, field, v);
+            return lastResult == StepEditResult.ok;
+          },
+          onRejected: (fromDrag) {
+            if (fromDrag) return;
+            _showRejectMessage(context, p.sequenceStepShape(index), lastResult);
+          },
         ),
         if (p.sequenceStepFieldIsActive(index, field))
           Positioned(
@@ -232,6 +241,31 @@ class _StepCard extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  /// 输入被拒绝时给出原因提示（拖动时不弹，只做字段标红与震动）。
+  void _showRejectMessage(
+    BuildContext context,
+    StepShape shape,
+    StepEditResult result,
+  ) {
+    final message = result == StepEditResult.invalidValue
+        ? '尺寸无效或过小'
+        : switch (shape) {
+            StepShape.ring => '内外径组合无法满足体积守恒',
+            StepShape.stepped => '该段体积已超过总可用体积',
+            _ => '该尺寸组合无法满足体积守恒',
+          };
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1600),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   /// 变形百分比 + 变形后高径比；无法计算时显示 "-"。

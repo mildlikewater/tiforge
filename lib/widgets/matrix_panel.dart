@@ -35,7 +35,10 @@ class MatrixPanel extends StatelessWidget {
                   label: p.isSquare ? '边长 mm' : '直径 mm',
                   value: p.sideOrDiameter,
                   active: p.isParamActive(ParamType.side),
-                  onChanged: (v) => p.setSideOrDiameter(v),
+                  onChanged: (v) {
+                    p.setSideOrDiameter(v);
+                    return true;
+                  },
                   cs: cs,
                 ),
               ),
@@ -51,7 +54,10 @@ class MatrixPanel extends StatelessWidget {
                   active: p.isParamActive(ParamType.weight),
                   suffix: _weightUnitChip(context, p, cs),
                   formatValue: formatWeightText,
-                  onChanged: (v) => p.setWeight(p.weightInputToKg(v)),
+                  onChanged: (v) {
+                    p.setWeight(p.weightInputToKg(v));
+                    return true;
+                  },
                   cs: cs,
                 ),
               ),
@@ -61,7 +67,10 @@ class MatrixPanel extends StatelessWidget {
                   label: '长度 mm',
                   value: p.length,
                   active: p.isParamActive(ParamType.length),
-                  onChanged: (v) => p.setLength(v),
+                  onChanged: (v) {
+                    p.setLength(v);
+                    return true;
+                  },
                   cs: cs,
                 ),
               ),
@@ -76,7 +85,7 @@ class MatrixPanel extends StatelessWidget {
     required String label,
     required double value,
     required bool active,
-    required ValueChanged<double> onChanged,
+    required bool Function(double) onChanged,
     required ColorScheme cs,
     Widget? suffix,
     String Function(double)? formatValue,

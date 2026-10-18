@@ -11,10 +11,10 @@ double sideAt(ForgingProvider p, int i) => p.sequenceStepFieldValue(i, 0);
 /// 方坯/圆坯卡片的长度显示值。
 double lengthAt(ForgingProvider p, int i) => p.sequenceStepFieldValue(i, 1);
 
-bool setSide(ForgingProvider p, int i, double v) =>
+StepEditResult setSide(ForgingProvider p, int i, double v) =>
     p.setSequenceStepField(i, 0, v);
 
-bool setLength(ForgingProvider p, int i, double v) =>
+StepEditResult setLength(ForgingProvider p, int i, double v) =>
     p.setSequenceStepField(i, 1, v);
 
 double areaAt(ForgingProvider p, int i) => p.sequenceStepArea(i);
@@ -161,11 +161,11 @@ void main() {
       p.addSequenceStep();
       final areaBefore = areaAt(p, 0);
 
-      expect(setSide(p, 0, -5), isFalse);
-      expect(setSide(p, 0, 0), isFalse);
-      expect(setSide(p, 0, double.nan), isFalse);
-      expect(setLength(p, 0, 0), isFalse);
-      expect(setLength(p, 0, -1), isFalse);
+      expect(setSide(p, 0, -5), StepEditResult.invalidValue);
+      expect(setSide(p, 0, 0), StepEditResult.invalidValue);
+      expect(setSide(p, 0, double.nan), StepEditResult.invalidValue);
+      expect(setLength(p, 0, 0), StepEditResult.invalidValue);
+      expect(setLength(p, 0, -1), StepEditResult.invalidValue);
       expect(areaAt(p, 0), closeTo(areaBefore, 1e-9));
       expect(squareStep(p, 0).length.isFinite, isTrue);
     });
@@ -346,15 +346,15 @@ void main() {
       final volume = p.volume;
 
       // 先输入最左侧的内径（远小于当前外径，不会被忽略）
-      expect(p.setSequenceStepField(0, 0, 300), isTrue);
+      expect(p.setSequenceStepField(0, 0, 300), StepEditResult.ok);
       expect(s.inner, closeTo(300, 1e-9));
       expect(s.volume, closeTo(volume, 1e-3));
 
-      expect(p.setSequenceStepField(0, 1, 900), isTrue);
+      expect(p.setSequenceStepField(0, 1, 900), StepEditResult.ok);
       expect(s.outer, closeTo(900, 1e-9));
       expect(s.volume, closeTo(volume, 1e-3));
 
-      expect(p.setSequenceStepField(0, 2, 800), isTrue);
+      expect(p.setSequenceStepField(0, 2, 800), StepEditResult.ok);
       expect(s.height, closeTo(800, 1e-9));
       expect(s.volume, closeTo(volume, 1e-3));
       // 最后改高度 → 被动项变为最早输入的内径
@@ -373,7 +373,7 @@ void main() {
       final s = ringStep(p, 0);
       final before = s.inner;
 
-      expect(p.setSequenceStepField(0, 0, s.outer * 1.2), isFalse);
+      expect(p.setSequenceStepField(0, 0, s.outer * 1.2), StepEditResult.unbalanced);
       expect(s.inner, closeTo(before, 1e-12));
       expect(s.volume, closeTo(p.volume, 1e-3));
     });
@@ -388,7 +388,7 @@ void main() {
       final beforeOuter = s.outer;
       final beforeHeight = s.height;
 
-      expect(p.setSequenceStepField(0, 1, s.inner * 0.5), isFalse);
+      expect(p.setSequenceStepField(0, 1, s.inner * 0.5), StepEditResult.unbalanced);
       expect(s.outer, closeTo(beforeOuter, 1e-12));
       expect(s.height, closeTo(beforeHeight, 1e-12));
     });
@@ -401,7 +401,7 @@ void main() {
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
 
-      expect(p.setSequenceStepField(0, 0, 0), isTrue);
+      expect(p.setSequenceStepField(0, 0, 0), StepEditResult.ok);
       expect(s.inner, 0);
       expect(s.volume, closeTo(p.volume, 1e-3));
     });
@@ -473,7 +473,7 @@ void main() {
       final before = s.l2;
 
       // 第一段长度远超可行值，剩余体积为负 → 无法配平
-      expect(p.setSequenceStepField(0, 1, 5000), isFalse);
+      expect(p.setSequenceStepField(0, 1, 5000), StepEditResult.unbalanced);
       expect(s.l2, closeTo(before, 1e-12));
     });
   });
@@ -900,7 +900,7 @@ void main() {
       p.setSequenceStepShape(0, StepShape.ring);
       final s = ringStep(p, 0);
 
-      expect(p.setSequenceStepField(0, 0, s.outer * 1.5), isFalse);
+      expect(p.setSequenceStepField(0, 0, s.outer * 1.5), StepEditResult.unbalanced);
       // 撤销应回到形状切换前的方坯卡片，说明失败修改没有入栈
       p.undo();
       expect(p.sequenceStepShape(0), StepShape.square);

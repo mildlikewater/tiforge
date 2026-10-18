@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +21,12 @@ class DragNumberField extends StatefulWidget {
   final double max;
   final String unit;
   final double step;
-  final ValueChanged<double> onChanged;
+
+  /// 返回是否接受该数值；返回 false 时数值保持不变并给出拒绝反馈。
+  final bool Function(double value) onChanged;
+
+  /// 被拒绝时的回调（[fromDrag] 表示来自长按拖动）。
+  final void Function(bool fromDrag)? onRejected;
   final bool enabled;
   final bool enableDrag;
 
@@ -38,6 +44,7 @@ class DragNumberField extends StatefulWidget {
     required this.unit,
     required this.step,
     required this.onChanged,
+    this.onRejected,
     this.enabled = true,
     this.enableDrag = true,
     this.compact = false,
@@ -63,6 +70,10 @@ class _DragNumberFieldState extends State<DragNumberField> {
   late TextEditingController _editCtrl;
   OverlayEntry? _keypadEntry;
 
+  /// 输入被拒绝时短暂标红。
+  bool _rejected = false;
+  Timer? _rejectTimer;
+
   bool get _usable =>
       widget.enabled &&
       widget.min.isFinite &&
@@ -78,9 +89,22 @@ class _DragNumberFieldState extends State<DragNumberField> {
   @override
   void dispose() {
     _removeKeypad();
+    _rejectTimer?.cancel();
     if (_openEditor == this) _openEditor = null;
     _editCtrl.dispose();
     super.dispose();
+  }
+
+  /// 输入被拒绝：短促重震动 + 边框标红，并通知外层（用于提示原因）。
+  void _reject({required bool fromDrag}) {
+    AppExperience.of(context).heavy();
+    widget.onRejected?.call(fromDrag);
+    if (!mounted) return;
+    setState(() => _rejected = true);
+    _rejectTimer?.cancel();
+    _rejectTimer = Timer(const Duration(milliseconds: 450), () {
+      if (mounted) setState(() => _rejected = false);
+    });
   }
 
   @override
@@ -137,8 +161,10 @@ class _DragNumberFieldState extends State<DragNumberField> {
               border: Border.all(
                 color: _editing || _armed
                     ? cs.primary
-                    : cs.outlineVariant.withAlpha(140),
-                width: _editing || _armed ? 2 : 1.2,
+                    : (_rejected
+                          ? cs.error
+                          : cs.outlineVariant.withAlpha(140)),
+                width: _editing || _armed || _rejected ? 2 : 1.2,
               ),
             ),
             child: Stack(
@@ -354,7 +380,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
     if (input == null || input.isNaN || input.isInfinite) return;
     final clamped = input.clamp(widget.min, widget.max);
     if ((clamped - widget.value).abs() < 1e-9) return;
-    widget.onChanged(clamped);
+    if (!widget.onChanged(clamped)) _reject(fromDrag: false);
   }
 
   void _cancelEdit() {
@@ -401,9 +427,14 @@ class _DragNumberFieldState extends State<DragNumberField> {
     );
 
     if ((target - _lastSent).abs() >= widget.step - 1e-9) {
-      _lastSent = target;
-      AppExperience.of(context).select();
-      widget.onChanged(target);
+      if (widget.onChanged(target)) {
+        _lastSent = target;
+        AppExperience.of(context).select();
+      } else {
+        // 拖动到无法配平的边界：重震动 + 标红并结束本次拖动。
+        _reject(fromDrag: true);
+        _disarm();
+      }
     }
   }
 

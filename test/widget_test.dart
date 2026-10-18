@@ -1103,4 +1103,42 @@ void main() {
 
     expect(haptics, isEmpty);
   });
+
+  testWidgets('rejected ring input shows reason and keeps value', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {
+          's': 'ring',
+          'v': [507.77, 846.28, 1000.0],
+          'o': [0, 1, 2],
+        },
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final innerField = find.widgetWithText(DragNumberField, '内径');
+    await tester.ensureVisible(innerField);
+    await tester.pumpAndSettle();
+    await tester.tap(innerField);
+    await tester.pumpAndSettle();
+    // 内径 900 ≥ 外径 846.28 → 无法配平
+    await _typeOnKeypad(tester, '900');
+
+    expect(find.text('内外径组合无法满足体积守恒'), findsOneWidget);
+    expect(
+      find.descendant(of: innerField, matching: find.text('508')),
+      findsOneWidget,
+    );
+
+    // 等待提示条自动消失，避免遗留计时器
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pumpAndSettle();
+  });
 }

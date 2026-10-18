@@ -58,6 +58,18 @@ class StepSnapshot {
   }
 }
 
+/// 卡片尺寸编辑结果，用于界面区分"数值非法"与"无法配平"。
+enum StepEditResult {
+  /// 修改成功。
+  ok,
+
+  /// 数值非法（过小、非有限等）。
+  invalidValue,
+
+  /// 尺寸组合无法满足体积守恒。
+  unbalanced,
+}
+
 /// 镦拔序列中的一张计算卡片。
 ///
 /// 尺寸参数遵循 LIFO：最近修改的尺寸为"主动"尺寸，[modOrder] 的最后一项
@@ -138,9 +150,11 @@ sealed class SequenceStep {
   void scaleAll(double ratio);
 
   /// 修改一个尺寸并按体积重算被动尺寸；失败时状态保持不变。
-  bool editField(int index, double value, double volume) {
-    if (index < 0 || index >= fieldCount || !value.isFinite) return false;
-    if (value < minForField(index)) return false;
+  StepEditResult editField(int index, double value, double volume) {
+    if (index < 0 || index >= fieldCount || !value.isFinite) {
+      return StepEditResult.invalidValue;
+    }
+    if (value < minForField(index)) return StepEditResult.invalidValue;
     final backup = snapshot();
     modOrder
       ..remove(index)
@@ -151,10 +165,10 @@ sealed class SequenceStep {
         !derived.isFinite ||
         derived < minForField(modOrder.last)) {
       restore(backup);
-      return false;
+      return StepEditResult.unbalanced;
     }
     setFieldRaw(modOrder.last, derived);
-    return true;
+    return StepEditResult.ok;
   }
 
   /// 保持主动尺寸不变，按新体积重算被动尺寸。
@@ -595,17 +609,22 @@ class SequenceController {
   }
 
   /// 修改卡片尺寸并按体积守恒重算被动尺寸；无法配平时不生效。
-  bool setField(int index, int field, double value, int rounding) {
+  StepEditResult setField(int index, int field, double value, int rounding) {
     final s = stepAt(index);
-    if (s == null || field < 0 || field >= s.fieldCount) return false;
+    if (s == null || field < 0 || field >= s.fieldCount) {
+      return StepEditResult.invalidValue;
+    }
     final rounded = roundValue(value, rounding);
-    if (!rounded.isFinite || rounded < s.minForField(field)) return false;
+    if (!rounded.isFinite || rounded < s.minForField(field)) {
+      return StepEditResult.invalidValue;
+    }
     final volume = base.volume;
-    if (volume <= 0) return false;
+    if (volume <= 0) return StepEditResult.invalidValue;
     final oldAreas = _snapshotAreas();
-    if (!s.editField(field, rounded, volume)) return false;
+    final result = s.editField(field, rounded, volume);
+    if (result != StepEditResult.ok) return result;
     if (s is SquareRoundStep) _applyPropagation(oldAreas, index);
-    return true;
+    return StepEditResult.ok;
   }
 
   /// 切换卡片形状：方/圆互转保持截面积；转为成品形状（或成品互转）时

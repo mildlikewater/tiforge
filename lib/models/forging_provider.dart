@@ -412,14 +412,22 @@ class ForgingProvider extends ChangeNotifier {
     return _mutateSeq('seq:$index:shape', () => seq.setShape(index, shape));
   }
 
-  /// 修改卡片尺寸；尺寸组合无法满足体积守恒时返回 false 且不生效。
-  bool setSequenceStepField(int index, int field, double v) {
-    if (!base.hasBaseValues || index < 0 || index >= seq.count) return false;
-    if (!v.isFinite) return false;
-    return _mutateSeq(
-      'seq:$index:field:$field',
-      () => seq.setField(index, field, v, settings.displayRounding),
+  /// 修改卡片尺寸；返回结果用于界面区分"数值非法"与"无法配平"。
+  StepEditResult setSequenceStepField(int index, int field, double v) {
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) {
+      return StepEditResult.invalidValue;
+    }
+    if (!v.isFinite) return StepEditResult.invalidValue;
+    final before = _capture();
+    final result = seq.setField(
+      index,
+      field,
+      v,
+      settings.displayRounding,
     );
+    if (result != StepEditResult.ok) return result;
+    _commitSeq('seq:$index:field:$field', before);
+    return result;
   }
 
   // ==================== 变更封装 ====================
@@ -437,11 +445,16 @@ class ForgingProvider extends ChangeNotifier {
   bool _mutateSeq(String key, bool Function() fn) {
     final before = _capture();
     if (!fn()) return false;
+    _commitSeq(key, before);
+    return true;
+  }
+
+  /// 序列变更成功后的统一收尾：入撤销栈、落盘、写回方案、通知。
+  void _commitSeq(String key, _StateSnapshot before) {
     _pushUndo(key, before);
     storage.saveSeqSteps(seq);
     _syncCurrentScheme();
     notifyListeners();
-    return true;
   }
 
   void _persistAll() {
