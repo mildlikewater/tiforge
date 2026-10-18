@@ -11,12 +11,16 @@ class SegmentedToggle<T> extends StatelessWidget {
   final String Function(T) labelFormatter;
   final ValueChanged<T> onChanged;
 
+  /// 格子高度：设置页用 44，毛坯条件等处用 56 与输入卡片一致。
+  final double height;
+
   const SegmentedToggle({
     super.key,
     required this.value,
     required this.options,
     required this.labelFormatter,
     required this.onChanged,
+    this.height = 44,
   });
 
   @override
@@ -49,7 +53,7 @@ class SegmentedToggle<T> extends StatelessWidget {
           context,
           const Duration(milliseconds: 150),
         ),
-        height: kTileHeight,
+        height: height,
         decoration: BoxDecoration(
           color: selected ? appTint(cs.primary) : AppPalette.fill,
           borderRadius: BorderRadius.circular(kRadiusControl),

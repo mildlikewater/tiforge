@@ -10,6 +10,7 @@ import 'package:tiforge/models/forging_provider.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
 import 'package:tiforge/widgets/floating_nav_bar.dart';
 import 'package:tiforge/widgets/matrix_panel.dart';
+import 'package:tiforge/widgets/scheme_panel.dart';
 import 'package:tiforge/widgets/sequence_panel.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
 import 'package:tiforge/widgets/shape_picker.dart';
@@ -475,21 +476,28 @@ void main() {
     await tester.pumpAndSettle();
     await _enterBase(tester); // 方坯 600×1000
 
+    // 没有当前方案时头部显示“未命名方案”
+    expect(find.text('未命名方案'), findsOneWidget);
+
     // 左上角书签按钮打开抽屉
     await tester.tap(find.byTooltip('计算方案'));
     await tester.pumpAndSettle();
     expect(find.textContaining('暂无方案'), findsOneWidget);
 
-    // 保存当前为新方案 → 抽屉自动关闭（AppBar 上的"计算方案"仍在，用列表内容消失判定）
+    // 保存当前为新方案 → 抽屉自动关闭，头部显示当前方案名
     await tester.tap(find.byIcon(Icons.save_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('暂无方案'), findsNothing);
-    expect(find.text('方案 1'), findsNothing);
+    expect(find.text('保存当前'), findsNothing);
+    expect(find.text('方案 1'), findsOneWidget);
 
-    // 重新打开，看到"方案 1"
+    // 重新打开，看到“方案 1”
     await tester.tap(find.byTooltip('计算方案'));
     await tester.pumpAndSettle();
-    expect(find.text('方案 1'), findsOneWidget);
+    final panel = find.byType(SchemePanel);
+    expect(
+      find.descendant(of: panel, matching: find.text('方案 1')),
+      findsOneWidget,
+    );
     expect(find.textContaining('600×1000'), findsOneWidget);
 
     // 关闭抽屉（点遮罩）
@@ -503,7 +511,9 @@ void main() {
     expect(find.textContaining('500×1000'), findsOneWidget);
 
     // 载入方案 1：恢复 500 并成为当前方案
-    await tester.tap(find.text('方案 1'));
+    await tester.tap(
+      find.descendant(of: panel, matching: find.text('方案 1')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('500'), findsWidgets);
   });

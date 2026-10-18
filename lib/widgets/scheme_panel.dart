@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/calculation_scheme.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_experience.dart';
 import '../theme/design_tokens.dart';
 import 'app_text_field.dart';
 
@@ -22,6 +23,7 @@ class SchemePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
+    final cs = Theme.of(context).colorScheme;
     final schemes = p.schemes;
 
     return Material(
@@ -158,8 +160,9 @@ class SchemePanel extends StatelessWidget {
                         icon: const Icon(Icons.save_outlined, size: 18),
                         label: const Text('保存当前'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: Colors.white,
+                          backgroundColor: appTint(cs.primary),
+                          foregroundColor: cs.primary,
+                          side: BorderSide(color: cs.primary),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius:
@@ -198,8 +201,22 @@ class SchemePanel extends StatelessWidget {
         Overlay.of(tileContext).context.findRenderObject() as RenderBox?;
     if (overlay == null) return;
 
+    final experience = AppExperience.of(tileContext);
+
     final action = await showMenu<String>(
       context: tileContext,
+      popUpAnimationStyle: AnimationStyle(
+        duration: experience.motion(
+          tileContext,
+          const Duration(milliseconds: 110),
+        ),
+        reverseDuration: experience.motion(
+          tileContext,
+          const Duration(milliseconds: 80),
+        ),
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
       position: RelativeRect.fromRect(
         Rect.fromPoints(
           box.localToGlobal(Offset.zero),

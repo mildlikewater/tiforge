@@ -127,6 +127,7 @@ class _SolverPageState extends State<SolverPage> {
               value: _billetIsSquare ? ShapeType.square : ShapeType.round,
               options: const [ShapeType.square, ShapeType.round],
               labelFormatter: (t) => t == ShapeType.square ? '方坯' : '圆坯',
+              height: kTileHeight,
               onChanged: (t) => setState(
                 () => _billetIsSquare = t == ShapeType.square,
               ),

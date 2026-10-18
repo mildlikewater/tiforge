@@ -29,6 +29,12 @@ class ForgingProvider extends ChangeNotifier {
   String? get currentSchemeName => _currentSchemeName;
   bool get hasCurrentScheme => _currentSchemeName != null;
 
+  /// 计算页头部展示的方案名；没有当前方案或名称为空时显示“未命名方案”。
+  String get currentSchemeLabel {
+    final name = _currentSchemeName?.trim();
+    return (name == null || name.isEmpty) ? '未命名方案' : name;
+  }
+
   // ==================== Undo / Redo ====================
 
   final List<_StateSnapshot> _undoStack = [];

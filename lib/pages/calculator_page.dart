@@ -35,11 +35,16 @@ class CalculatorPage extends StatelessWidget {
                   vertical: kSpace4,
                 ),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.layers_outlined, size: 20),
                     const SizedBox(width: 7),
-                    const Text('计算方案'),
+                    Flexible(
+                      child: Text(
+                        p.currentSchemeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
               ),

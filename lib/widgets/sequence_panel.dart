@@ -100,8 +100,9 @@ class _Actions extends StatelessWidget {
               icon: const Icon(Icons.add, size: 18),
               label: const Text('新增一步'),
               style: FilledButton.styleFrom(
-                backgroundColor: cs.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: appTint(cs.primary),
+                foregroundColor: cs.primary,
+                side: BorderSide(color: cs.primary),
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(kRadiusControl),

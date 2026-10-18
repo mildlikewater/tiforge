@@ -97,14 +97,14 @@ class ThemeColorOption {
 /// 可选主题色（当前版本只提供浅色，色种保留给后续深色适配）。
 /// 各色均为降低饱和度后的柔和版本，避免界面颜色过艳。
 const List<ThemeColorOption> kThemeColorOptions = [
-  ThemeColorOption('蓝色', Color(0xFF4099CC)),
-  ThemeColorOption('靛蓝', Color(0xFF5D6493)),
-  ThemeColorOption('青色', Color(0xFF346962)),
-  ThemeColorOption('绿色', Color(0xFF567D57)),
-  ThemeColorOption('橙色', Color(0xFFEFAE78)),
-  ThemeColorOption('红色', Color(0xFFC67777)),
-  ThemeColorOption('紫色', Color(0xFF825A9A)),
-  ThemeColorOption('蓝灰', Color(0xFF434B4F)),
+  ThemeColorOption('蓝色', Color(0xFF1A68B2)),
+  ThemeColorOption('靛蓝', Color(0xFF42528C)),
+  ThemeColorOption('青色', Color(0xFF26736D)),
+  ThemeColorOption('绿色', Color(0xFF3B7A4A)),
+  ThemeColorOption('橙色', Color(0xFFC4703F)),
+  ThemeColorOption('红色', Color(0xFFB54545)),
+  ThemeColorOption('紫色', Color(0xFF6C4F8C)),
+  ThemeColorOption('蓝灰', Color(0xFF4A5B66)),
 ];
 
 /// 钛合金牌号及密度 (g/cm³)。
