@@ -760,6 +760,16 @@ void main() {
       expect(volumeAt(p, 0), closeTo(p.volume * 0.95, 1e-3));
     });
 
+    test('切换形状保留损耗并按新体积配平', () {
+      final p = baseProvider();
+      p.setSequenceStepLoss(0, 10);
+      p.setSequenceStepShape(0, StepShape.plate);
+
+      expect(p.sequenceStepShape(0), StepShape.plate);
+      expect(p.sequenceStepLossPercent(0), 10);
+      expect(volumeAt(p, 0), closeTo(p.volume * 0.9, 1e-3));
+    });
+
     test('非法损耗百分比被忽略', () {
       final p = baseProvider();
       expect(p.setSequenceStepLoss(0, -1), StepEditResult.invalidValue);
