@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_experience.dart';
 import '../theme/design_tokens.dart';
 
-/// 统一分段选择：浅色轨道，选中段为淡主色底 + 主色细边 + 主色文字。
+/// 一行选项：每个选项是独立的 56 高格子（填充 + 细边），选中项
+/// 淡主色底 + 主色细边 + 主色文字；不再使用大轨道套小滑块。
 class SegmentedToggle<T> extends StatelessWidget {
   final T value;
   final List<T> options;
@@ -21,64 +22,54 @@ class SegmentedToggle<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: _cell(context, cs, options[i])),
+        ],
+      ],
+    );
+  }
+
+  Widget _cell(BuildContext context, ColorScheme cs, T option) {
+    final selected = option == value;
     final experience = AppExperience.of(context);
 
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppPalette.fillStrong,
-        borderRadius: BorderRadius.circular(kRadiusControl),
-        border: Border.all(color: AppPalette.hairline),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < options.length; i++)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (options[i] == value) return;
-                  experience.light();
-                  onChanged(options[i]);
-                },
-                child: AnimatedContainer(
-                  duration: experience.motion(
-                    context,
-                    const Duration(milliseconds: 150),
-                  ),
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: options[i] == value
-                        ? appTint(cs.primary)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: options[i] == value
-                          ? cs.primary
-                          : Colors.transparent,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      labelFormatter(options[i]),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: options[i] == value
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: options[i] == value
-                            ? cs.primary
-                            : AppPalette.inkSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (selected) return;
+        experience.light();
+        onChanged(option);
+      },
+      child: AnimatedContainer(
+        duration: experience.motion(
+          context,
+          const Duration(milliseconds: 150),
+        ),
+        height: kTileHeight,
+        decoration: BoxDecoration(
+          color: selected ? appTint(cs.primary) : AppPalette.fill,
+          borderRadius: BorderRadius.circular(kRadiusControl),
+          border: Border.all(
+            color: selected ? cs.primary : AppPalette.hairline,
+            width: selected ? 1.2 : 1,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            labelFormatter(option),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected ? cs.primary : AppPalette.inkSecondary,
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

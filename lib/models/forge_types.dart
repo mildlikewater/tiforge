@@ -97,7 +97,7 @@ class ThemeColorOption {
 /// 可选主题色（当前版本只提供浅色，色种保留给后续深色适配）。
 /// 各色均为降低饱和度后的柔和版本，避免界面颜色过艳。
 const List<ThemeColorOption> kThemeColorOptions = [
-  ThemeColorOption('蓝色', Color(0xFF2F6E91)),
+  ThemeColorOption('蓝色', Color(0xFF4099CC)),
   ThemeColorOption('靛蓝', Color(0xFF5D6493)),
   ThemeColorOption('青色', Color(0xFF346962)),
   ThemeColorOption('绿色', Color(0xFF567D57)),

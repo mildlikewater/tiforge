@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_experience.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/matrix_panel.dart';
 import '../widgets/sequence_panel.dart';
@@ -79,8 +80,21 @@ class _GradeMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final experience = AppExperience.of(context);
 
     return PopupMenuButton<String>(
+      popUpAnimationStyle: AnimationStyle(
+        duration: experience.motion(
+          context,
+          const Duration(milliseconds: 110),
+        ),
+        reverseDuration: experience.motion(
+          context,
+          const Duration(milliseconds: 80),
+        ),
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
       tooltip: '选择牌号',
       offset: const Offset(0, 8),
       onSelected: (name) {

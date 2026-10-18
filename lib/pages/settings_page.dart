@@ -9,54 +9,8 @@ import '../theme/design_tokens.dart';
 import '../widgets/settings_widgets.dart';
 import 'grade_page.dart';
 
-class SettingsPage extends StatefulWidget {
+class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
-
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
-}
-
-class _SettingsPageState extends State<SettingsPage> {
-  final _densityCtrl = TextEditingController();
-  final _densityFocus = FocusNode();
-  bool _densityError = false;
-  late final ForgingProvider _provider;
-
-  @override
-  void initState() {
-    super.initState();
-    _provider = context.read<ForgingProvider>();
-    _provider.addListener(_onProviderChange);
-    _syncDensity();
-    _densityFocus.addListener(_syncAfterFocusChange);
-  }
-
-  @override
-  void dispose() {
-    _provider.removeListener(_onProviderChange);
-    _densityCtrl.dispose();
-    _densityFocus.dispose();
-    super.dispose();
-  }
-
-  void _onProviderChange() {
-    if (!mounted) return;
-    _syncDensity();
-  }
-
-  void _syncAfterFocusChange() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncDensity();
-    });
-  }
-
-  void _syncDensity() {
-    if (!_densityFocus.hasFocus) {
-      _densityError = false;
-      _densityCtrl.text = _provider.density.toString();
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -192,19 +146,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
 
-              _group(
-                title: '密度调整',
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: 168,
-                    child: _densityTile(p),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
               Container(
                 decoration: appCardDecoration(),
                 child: Column(
@@ -278,71 +219,6 @@ class _SettingsPageState extends State<SettingsPage> {
         style: AppTextStyles.sectionTitle.copyWith(
           color: AppPalette.inkTertiary,
         ),
-      ),
-    );
-  }
-
-  Widget _densityTile(ForgingProvider p) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      height: kTileHeight,
-      padding: const EdgeInsets.symmetric(horizontal: kSpace10),
-      decoration: appTileDecoration(
-        cs.primary,
-        rejected: _densityError,
-        error: cs.error,
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '密度',
-            style: AppTextStyles.label.copyWith(
-              color: _densityError ? cs.error : AppPalette.inkSecondary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _densityCtrl,
-                  focusNode: _densityFocus,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: AppTextStyles.value(
-                    size: 18,
-                    color: _densityError ? cs.error : AppPalette.ink,
-                  ),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (v) {
-                    final d = double.tryParse(v);
-                    if (d == null || d <= 0 || d >= 20) {
-                      setState(() => _densityError = v.isNotEmpty);
-                      return;
-                    }
-                    setState(() => _densityError = false);
-                    p.setDensity(d);
-                  },
-                ),
-              ),
-              Text(
-                'g/cm³',
-                style: AppTextStyles.label.copyWith(
-                  fontSize: 9,
-                  color: AppPalette.inkTertiary,
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

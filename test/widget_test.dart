@@ -992,47 +992,6 @@ void main() {
     );
   });
 
-  testWidgets('density field keeps focus while typing', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const TiForgeApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('设置'));
-    await tester.pumpAndSettle();
-
-    // 已删除的旧设置项不应再出现
-    expect(find.text('K 值警告阈值'), findsNothing);
-    expect(find.text('边长/直径限制'), findsNothing);
-
-    // 密度输入框在列表下方，先滚动到可见（ListView 懒加载）
-    final densityField = find.byType(TextField);
-    await tester.dragUntilVisible(
-      densityField,
-      find.byType(ListView),
-      const Offset(0, -200),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(densityField);
-    await tester.pump();
-
-    bool densityFocused() {
-      final editable = tester.widget<EditableText>(
-        find.descendant(of: densityField, matching: find.byType(EditableText)),
-      );
-      return editable.focusNode.hasFocus;
-    }
-
-    await tester.enterText(densityField, '4.5');
-    await tester.pump();
-    expect(densityFocused(), isTrue, reason: '输入时不能失焦');
-
-    await tester.enterText(densityField, '4.43');
-    await tester.pump();
-    expect(densityFocused(), isTrue, reason: '继续输入时不能失焦');
-  });
-
   testWidgets('theme mode and theme color settings apply immediately', (
     WidgetTester tester,
   ) async {

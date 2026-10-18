@@ -2,6 +2,17 @@ import 'package:flutter/material.dart';
 
 import 'design_tokens.dart';
 
+/// 过浅的主题色压暗到白底上仍可读，其余颜色保持原样（用于更明亮的主色）。
+Color _readablePrimary(Color seed) {
+  var color = seed;
+  for (var i = 0; i < 12; i++) {
+    final contrast = 1.05 / (color.computeLuminance() + 0.05);
+    if (contrast >= 2.9) return color;
+    color = Color.lerp(color, Colors.black, 0.06)!;
+  }
+  return color;
+}
+
 /// 应用唯一的浅色主题：中性色固定，主色来自当前主题色种子。
 ///
 /// 规则：
@@ -10,7 +21,16 @@ import 'design_tokens.dart';
 /// - 输入控件统一 56 高、r12；数值统一等宽数字。
 ThemeData buildAppTheme(Color seed) {
   final base = ColorScheme.fromSeed(seedColor: seed);
+  // 实际使用的主色取主题色本身（偏高饱和/明亮），只对过浅的颜色做可读性压暗。
+  final primary = _readablePrimary(seed);
   final scheme = base.copyWith(
+    primary: primary,
+    onPrimary: Colors.white,
+    primaryContainer: Color.alphaBlend(
+      primary.withValues(alpha: .14),
+      AppPalette.surface,
+    ),
+    onPrimaryContainer: primary,
     surface: AppPalette.surface,
     onSurface: AppPalette.ink,
     onSurfaceVariant: AppPalette.inkSecondary,
