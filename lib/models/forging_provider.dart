@@ -440,7 +440,11 @@ class ForgingProvider extends ChangeNotifier {
         '${formatDimension(s.totalLength, precision)} mm',
       ),
     };
-    if (characteristic == null) return const [];
+    if (characteristic == null) {
+      // 方坯/圆坯只在作为最后一张卡时显示净重，其余情况不占卡片高度。
+      if (index != seq.count - 1) return const [];
+      return [StepStat('净重', formatDisplayWeight(step.volume * density * 1e-6))];
+    }
     return [
       StepStat('净重', formatDisplayWeight(step.volume * density * 1e-6)),
       characteristic,

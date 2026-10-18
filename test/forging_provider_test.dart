@@ -625,9 +625,13 @@ void main() {
       expect(stats[1].value, '1000 mm');
     });
 
-    test('方坯/圆坯卡片没有派生信息', () {
+    test('方坯/圆坯仅作为最后一张时显示净重', () {
       final p = baseProvider();
+      p.addSequenceStep();
+
       expect(p.sequenceStepStats(0), isEmpty);
+      expect(p.sequenceStepStats(1).map((s) => s.label).toList(), ['净重']);
+      expect(p.sequenceStepStats(1).single.value, '1624 kg');
       expect(p.formatDisplayWeight(1623.6), '1624 kg');
     });
 
@@ -758,6 +762,16 @@ void main() {
       p.loadScheme('方案 1');
       expect(p.sequenceStepLossPercent(0), 5);
       expect(volumeAt(p, 0), closeTo(p.volume * 0.95, 1e-3));
+    });
+
+    test('损耗支持 0.1% 小数', () {
+      final p = baseProvider();
+      final volume = p.volume;
+
+      expect(p.setSequenceStepLoss(0, 2.5), StepEditResult.ok);
+      expect(p.sequenceStepLossPercent(0), 2.5);
+      expect(volumeAt(p, 0), closeTo(volume * 0.975, 1e-3));
+      expect(p.cumulativeLoss, closeTo(0.025, 1e-9));
     });
 
     test('切换形状保留损耗并按新体积配平', () {

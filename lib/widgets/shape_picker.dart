@@ -99,8 +99,8 @@ class StepShapeButton extends StatefulWidget {
     super.key,
     required this.shape,
     required this.onSelected,
-    this.width = 44,
-    this.height = 34,
+    this.width = 54,
+    this.height = 52,
   });
 
   final StepShape shape;
@@ -144,7 +144,7 @@ class _StepShapeButtonState extends State<StepShapeButton> {
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
+            color: cs.surfaceContainerHighest.withAlpha(120),
             borderRadius: BorderRadius.circular(kRadius12),
             border: Border.all(
               color: cs.outlineVariant.withAlpha(140),
@@ -154,7 +154,7 @@ class _StepShapeButtonState extends State<StepShapeButton> {
           child: Center(
             child: StepShapeIcon(
               widget.shape,
-              size: 20,
+              size: 24,
               color: cs.primary,
             ),
           ),

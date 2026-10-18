@@ -106,6 +106,7 @@ class _SolverPageState extends State<SolverPage> {
                   max: 50,
                   unit: '',
                   step: 1,
+                  decimals: 1,
                   onChanged: (v) {
                     setState(() => _lossPercent = v);
                     return true;
@@ -314,7 +315,7 @@ class _SolverPageState extends State<SolverPage> {
           const SizedBox(height: kSpace2),
           Text(
             '按当前牌号 ${p.alloyGradeName}（${p.density.toStringAsFixed(2)} g/cm³）'
-            '与损耗 ${_lossPercent.toStringAsFixed(0)}% 计算',
+            '与损耗 ${_lossPercent.toStringAsFixed(1)}% 计算',
             style: TextStyle(fontSize: 10.5, color: cs.outline),
           ),
         ],

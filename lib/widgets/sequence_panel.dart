@@ -195,10 +195,17 @@ class _StepCard extends StatelessWidget {
                   const SizedBox(width: kSpace6),
                   SizedBox(
                     width: 62,
-                    child: _deformationInfo(cs, deformation, aspectRatio),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _deformationInfo(cs, deformation, aspectRatio),
+                        const SizedBox(height: 1),
+                        SizedBox(width: 44, child: _lossField(p)),
+                      ],
+                    ),
                   ),
                 ] else ...[
-                  // 成品形状：3 或 4 个尺寸参数等宽平分
+                  // 成品形状：3 或 4 个尺寸参数 + 右侧损耗
                   for (var f = 0; f < shape.fieldCount; f++) ...[
                     if (f > 0) const SizedBox(width: kSpace6),
                     Expanded(
@@ -212,42 +219,35 @@ class _StepCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                  const SizedBox(width: kSpace6),
+                  SizedBox(width: 36, child: _lossField(p)),
                 ],
               ],
             ),
-            const SizedBox(height: kSpace6),
-            Row(
-              children: [
-                SizedBox(
-                  width: 92,
-                  child: DragNumberField(
-                    label: '损耗',
-                    labelSuffix: Text(
-                      '%',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    value: p.sequenceStepLossPercent(index),
-                    min: 0,
-                    max: 50,
-                    unit: '',
-                    step: 1,
-                    dense: true,
-                    onChanged: (v) =>
-                        p.setSequenceStepLoss(index, v) == StepEditResult.ok,
-                  ),
-                ),
-                if (stats.isNotEmpty) ...[
-                  const SizedBox(width: kSpace10),
-                  Expanded(child: _statsRow(cs, stats)),
-                ],
-              ],
-            ),
+            if (stats.isNotEmpty) ...[
+              const SizedBox(height: kSpace6),
+              _statsRow(cs, stats),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  /// 卡片右侧的损耗输入：上方“损耗”，下方百分比（始终 1 位小数）。
+  Widget _lossField(ForgingProvider p) {
+    return DragNumberField(
+      label: '损耗',
+      value: p.sequenceStepLossPercent(index),
+      min: 0,
+      max: 50,
+      unit: '',
+      step: 1,
+      decimals: 1,
+      bare: true,
+      enableDrag: false,
+      formatValue: (v) => '${v.toStringAsFixed(1)}%',
+      onChanged: (v) => p.setSequenceStepLoss(index, v) == StepEditResult.ok,
     );
   }
 
@@ -360,13 +360,13 @@ class _StepCard extends StatelessWidget {
                 : '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: cs.onSurfaceVariant,
             ),
           ),
         ),
-        const SizedBox(height: kSpace2),
+        const SizedBox(height: 1),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -375,7 +375,7 @@ class _StepCard extends StatelessWidget {
                 : '高径比 ${aspectRatio.toStringAsFixed(2)}',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.w500,
               color: cs.outline,
             ),

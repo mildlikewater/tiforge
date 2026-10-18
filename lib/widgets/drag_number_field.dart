@@ -36,8 +36,11 @@ class DragNumberField extends StatefulWidget {
   /// 数值显示的小数位（0 或 1），与显示精度档位一致。
   final int decimals;
 
-  /// 紧凑横排模式：标签在左、数值在右，用于卡片底部（损耗等）。
+  /// 紧凑横排模式：标签在左、数值在右。
   final bool dense;
+
+  /// 无边框竖排模式：标签在上、数值在下，用于卡片右侧的损耗输入。
+  final bool bare;
   final String Function(double)? formatValue;
 
   const DragNumberField({
@@ -56,6 +59,7 @@ class DragNumberField extends StatefulWidget {
     this.compact = false,
     this.decimals = 0,
     this.dense = false,
+    this.bare = false,
     this.formatValue,
   });
 
@@ -160,30 +164,44 @@ class _DragNumberFieldState extends State<DragNumberField> {
               const Duration(milliseconds: 150),
             ),
             padding: EdgeInsets.symmetric(
-              horizontal: widget.dense ? 8 : (widget.compact ? 6 : kSpace10),
-              vertical: widget.dense ? 5 : kSpace8,
+              horizontal: widget.bare
+                  ? 2
+                  : (widget.dense ? 8 : (widget.compact ? 6 : kSpace10)),
+              vertical: widget.bare ? 1 : (widget.dense ? 5 : kSpace8),
             ),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withAlpha(
-                _editing ? 220 : (_armed ? 220 : 120),
-              ),
-              borderRadius: BorderRadius.circular(kRadius12),
-              border: Border.all(
-                color: _editing || _armed
-                    ? cs.primary
-                    : (_rejected
-                          ? cs.error
-                          : cs.outlineVariant.withAlpha(140)),
-                width: _editing || _armed || _rejected ? 2 : 1.2,
-              ),
-            ),
+            decoration: widget.bare
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: _editing || _armed || _rejected
+                        ? Border.all(
+                            color: _rejected ? cs.error : cs.primary,
+                            width: 1.2,
+                          )
+                        : null,
+                  )
+                : BoxDecoration(
+                    color: cs.surfaceContainerHighest.withAlpha(
+                      _editing ? 220 : (_armed ? 220 : 120),
+                    ),
+                    borderRadius: BorderRadius.circular(kRadius12),
+                    border: Border.all(
+                      color: _editing || _armed
+                          ? cs.primary
+                          : (_rejected
+                                ? cs.error
+                                : cs.outlineVariant.withAlpha(140)),
+                      width: _editing || _armed || _rejected ? 2 : 1.2,
+                    ),
+                  ),
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 SizedBox(
                   width: double.infinity,
-                  child: widget.dense
+                  child: widget.bare
+                      ? _bareContent(cs, display)
+                      : widget.dense
                       ? Row(
                           children: [
                             Flexible(
@@ -312,6 +330,55 @@ class _DragNumberFieldState extends State<DragNumberField> {
 
   // ==================== Keypad editing ====================
 
+  /// 无边框竖排内容：小标签在上、数值在下。
+  Widget _bareContent(ColorScheme cs, String display) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          widget.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 8.5,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 1),
+        if (_editing)
+          SizedBox(
+            height: 16,
+            child: TextField(
+              controller: _editCtrl,
+              readOnly: true,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: cs.primary,
+              ),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+              ),
+            ),
+          )
+        else
+          Text(
+            display,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _armed ? cs.primary : cs.onSurface,
+            ),
+          ),
+      ],
+    );
+  }
+
   void _startEditing() {
     if (_openEditor != null && _openEditor != this) {
       _openEditor!._cancelEdit();
@@ -364,30 +431,36 @@ class _DragNumberFieldState extends State<DragNumberField> {
               child: const SizedBox.expand(),
             ),
           ),
-          // 红圈叉号：清空文本框
-          Positioned(
-            left: xLeft,
-            top: xTop,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _clearEdit,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: const BoxDecoration(
-                  color: Colors.red,
-                  shape: BoxShape.circle,
+          // 红圈叉号：清空文本框（无边框的损耗输入不显示，避免遮挡相邻文字）
+          if (!widget.bare)
+            Positioned(
+              left: xLeft,
+              top: xTop,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _clearEdit,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                    color: Colors.red,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.close,
+                    size: 13,
+                    color: Colors.white,
+                  ),
                 ),
-                child: const Icon(Icons.close, size: 13, color: Colors.white),
               ),
             ),
-          ),
           Positioned(
             left: left,
             top: top,
             width: keypadW,
             height: keypadH,
             child: NumberKeypad(
+              showDecimal: widget.decimals > 0,
               onDigit: _insertDigit,
               onDecimal: _insertDecimal,
               onBackspace: _deleteChar,

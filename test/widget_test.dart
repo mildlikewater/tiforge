@@ -721,7 +721,7 @@ void main() {
       findsOneWidget,
     );
 
-    // 3 列 5 行：第 4 行为 0 / 小数点 / 退格，第 5 行为整行对号
+    // 默认精度 1mm：4 行键盘（数字 + 0/退格/对号），没有小数点
     final keypadRect = tester.getRect(find.byType(NumberKeypad));
     final zeroBtn = find
         .ancestor(
@@ -765,23 +765,24 @@ void main() {
     final nineRect = tester.getRect(nineBtn);
     // 内边距 8×2 + 两个 6 的间隔，剩余宽度三等分
     final cellWidth = (keypadRect.width - 28) / 3;
-    final dotRect = tester.getRect(
-      find.descendant(
-        of: find.byType(NumberKeypad),
-        matching: find.text('.'),
-      ),
-    );
     expect(zeroRect.width, closeTo(cellWidth, 3));
     expect(backspaceRect.width, closeTo(cellWidth, 3));
-    expect(checkRect.width, closeTo(keypadRect.width - 16, 3));
+    expect(checkRect.width, closeTo(cellWidth, 3));
     // 各格与数字行同高
     expect(zeroRect.height, closeTo(nineRect.height, 1));
     expect(backspaceRect.height, closeTo(nineRect.height, 1));
     expect(checkRect.height, closeTo(nineRect.height, 1));
-    // 第 4 行从左到右：0 / 小数点 / 退格；对号独占第 5 行
-    expect(zeroRect.right, lessThanOrEqualTo(dotRect.left));
-    expect(dotRect.right, lessThanOrEqualTo(backspaceRect.left));
-    expect(checkRect.top, greaterThanOrEqualTo(zeroRect.bottom));
+    // 底部一行从左到右：0 / 退格 / 对号
+    expect(checkRect.top, closeTo(zeroRect.top, 1));
+    expect(zeroRect.right, lessThanOrEqualTo(backspaceRect.left));
+    expect(backspaceRect.right, lessThanOrEqualTo(checkRect.left));
+    expect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+      findsNothing,
+    );
 
     // 输入 7、0、0 -> 替换全选内容为 700
     await _typeOnKeypad(tester, '700');
@@ -1197,10 +1198,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(lossField);
     await tester.pumpAndSettle();
+    // 损耗键盘始终带小数点
+    expect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+      findsOneWidget,
+    );
     await _typeOnKeypad(tester, '5');
 
     expect(
-      find.descendant(of: lossField, matching: find.text('5')),
+      find.descendant(of: lossField, matching: find.text('5.0%')),
       findsOneWidget,
     );
     expect(find.textContaining('累计损耗 5.0%'), findsOneWidget);
@@ -1208,6 +1217,38 @@ void main() {
       find.descendant(
         of: find.widgetWithText(DragNumberField, '长度'),
         matching: find.text('950'),
+      ),
+      findsOneWidget,
+    );
+
+    // 支持 0.1% 的损耗小数
+    await tester.tap(lossField);
+    await tester.pumpAndSettle();
+    await _tapKeypadDigits(tester, '2');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+    );
+    await tester.pump();
+    await _tapKeypadDigits(tester, '5');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: lossField, matching: find.text('2.5%')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(DragNumberField, '长度'),
+        matching: find.text('975'),
       ),
       findsOneWidget,
     );
@@ -1251,6 +1292,25 @@ void main() {
     expect(find.text('高'), findsOneWidget);
   });
 
+  testWidgets('square cards show net weight only when last', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('净重 1624 kg'), findsOneWidget);
+  });
+
   testWidgets('keypad decimal input keeps one decimal place', (
     WidgetTester tester,
   ) async {
@@ -1267,6 +1327,14 @@ void main() {
     final sideField = find.widgetWithText(DragNumberField, '边长 mm');
     await tester.tap(sideField);
     await tester.pumpAndSettle();
+    // 精度 0.1：5 行键盘，含小数点，对号整行
+    expect(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('.'),
+      ),
+      findsOneWidget,
+    );
     await _tapKeypadDigits(tester, '605');
     await tester.tap(
       find.descendant(

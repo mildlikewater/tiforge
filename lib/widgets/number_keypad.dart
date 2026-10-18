@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import '../theme/app_experience.dart';
 
-/// 本软件自带数字小键盘：3 列 5 排，包含 0-9、小数点、红色退格与绿色对号。
-/// 按计算器习惯排列（数字从下往上增大），末尾两行为 [0][·][退格] 与整行对号；
-/// 总高度与旧版一致，行高相应压缩，保证与数字行等高。
+/// 本软件自带数字小键盘。
+///
+/// - [showDecimal] 为 true 时 3 列 5 行：数字、[0][·][退格]、整行对号；
+/// - 为 false 时恢复 3 列 4 行：数字、[0][退格][对号]。
+/// 两种布局总高度一致（屏幕高度的 1/3），行高随行数调整。
 class NumberKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onDecimal;
   final VoidCallback onBackspace;
   final VoidCallback onConfirm;
+  final bool showDecimal;
 
   const NumberKeypad({
     super.key,
@@ -16,6 +19,7 @@ class NumberKeypad extends StatelessWidget {
     required this.onDecimal,
     required this.onBackspace,
     required this.onConfirm,
+    this.showDecimal = true,
   });
 
   @override
@@ -23,47 +27,67 @@ class NumberKeypad extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final experience = AppExperience.of(context);
 
-    return Material(
-      elevation: 12,
-      borderRadius: BorderRadius.circular(16),
-      color: cs.surfaceContainerHighest.withAlpha(255),
-      // 底部少留 2：最后一行自带 6 的行间距，使各行格子等高且四周留白均匀。
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
-        child: Column(
-          children: [
-            _digitRow(cs, experience, const ['7', '8', '9']),
-            _digitRow(cs, experience, const ['4', '5', '6']),
-            _digitRow(cs, experience, const ['1', '2', '3']),
-            _row(
-              Row(
-                children: [
-                  Expanded(child: _digitButton(cs, experience, '0')),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _symbolButton(
-                      cs,
-                      experience,
-                      '.',
-                      onDecimal,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _actionButton(
-                      experience: experience,
-                      color: Colors.red.shade600,
-                      icon: Icons.arrow_back,
-                      iconSize: 24,
-                      onTap: onBackspace,
-                    ),
-                  ),
-                ],
+    final rows = <Widget>[
+      _digitRow(cs, experience, const ['7', '8', '9']),
+      _digitRow(cs, experience, const ['4', '5', '6']),
+      _digitRow(cs, experience, const ['1', '2', '3']),
+    ];
+    if (showDecimal) {
+      rows.add(
+        _row(
+          Row(
+            children: [
+              Expanded(child: _digitButton(cs, experience, '0')),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _symbolButton(cs, experience, '.', onDecimal),
               ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _actionButton(
+                  experience: experience,
+                  color: Colors.red.shade600,
+                  icon: Icons.arrow_back,
+                  iconSize: 24,
+                  onTap: onBackspace,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      rows.add(
+        _row(
+          SizedBox(
+            width: double.infinity,
+            child: _actionButton(
+              experience: experience,
+              color: Colors.green.shade600,
+              icon: Icons.check_rounded,
+              iconSize: 30,
+              onTap: onConfirm,
             ),
-            _row(
-              SizedBox(
-                width: double.infinity,
+          ),
+        ),
+      );
+    } else {
+      rows.add(
+        _row(
+          Row(
+            children: [
+              Expanded(child: _digitButton(cs, experience, '0')),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _actionButton(
+                  experience: experience,
+                  color: Colors.red.shade600,
+                  icon: Icons.arrow_back,
+                  iconSize: 24,
+                  onTap: onBackspace,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
                 child: _actionButton(
                   experience: experience,
                   color: Colors.green.shade600,
@@ -72,9 +96,20 @@ class NumberKeypad extends StatelessWidget {
                   onTap: onConfirm,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+      );
+    }
+
+    return Material(
+      elevation: 12,
+      borderRadius: BorderRadius.circular(16),
+      color: cs.surfaceContainerHighest.withAlpha(255),
+      // 底部少留 2：最后一行自带 6 的行间距，使各行格子等高且四周留白均匀。
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+        child: Column(children: rows),
       ),
     );
   }

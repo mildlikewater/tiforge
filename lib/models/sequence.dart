@@ -727,11 +727,11 @@ class SequenceController {
     _refitFrom(index);
   }
 
-  /// 设置某张卡的损耗率（百分比 0~50），并重新配平本卡与下游卡片。
+  /// 设置某张卡的损耗率（百分比 0~50，允许 1 位小数），并重新配平本卡与下游卡片。
   StepEditResult setLossPercent(int index, double percent) {
     final s = stepAt(index);
     if (s == null || !percent.isFinite) return StepEditResult.invalidValue;
-    final rounded = percent.roundToDouble();
+    final rounded = (percent * 10).round() / 10;
     if (rounded < 0 || rounded > 50) return StepEditResult.invalidValue;
     final rate = rounded / 100;
     if ((s.lossRate - rate).abs() < 1e-12) return StepEditResult.ok;
