@@ -204,7 +204,7 @@ class SettingsPage extends StatelessWidget {
       child: Text(
         title,
         style: AppTextStyles.sectionTitle.copyWith(
-          color: AppPalette.inkTertiary,
+          color: Colors.black,
         ),
       ),
     );

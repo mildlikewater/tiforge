@@ -36,13 +36,16 @@ class CalculatorPage extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.layers_outlined, size: 20),
-                    const SizedBox(width: 7),
+                    const Icon(Icons.layers_outlined, size: 18),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         p.currentSchemeLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.pageTitle.copyWith(
+                          fontSize: 18,
+                        ),
                       ),
                     ),
                   ],
@@ -152,8 +155,8 @@ class _GradeMenu extends StatelessWidget {
           children: [
             Text(
               provider.alloyGradeName,
-              style: AppTextStyles.body.copyWith(
-                fontWeight: FontWeight.w600,
+              style: AppTextStyles.pageTitle.copyWith(
+                fontSize: 18,
                 color: AppPalette.ink,
               ),
             ),

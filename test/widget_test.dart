@@ -663,7 +663,7 @@ void main() {
 
     expect(find.text('TA1'), findsOneWidget);
     final gradeText = tester.widget<Text>(find.text('TA1'));
-    expect(gradeText.style?.fontSize, closeTo(13, 1));
+    expect(gradeText.style?.fontSize, closeTo(18, 1));
     await tester.tap(find.text('TA1'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TC4').last);
