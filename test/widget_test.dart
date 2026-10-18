@@ -82,9 +82,9 @@ void main() {
     expect(find.text('计算'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
 
-    // 胶囊宽度为屏幕 1/2 且水平居中（屏幕宽 800 → 胶囊宽 400，中心 x=400）
+    // 胶囊宽度为屏幕 65% 且水平居中（屏幕宽 800 → 胶囊宽 520，中心 x=400）
     final capsule = tester.getRect(find.byType(BackdropFilter));
-    expect(capsule.width, closeTo(400, 1));
+    expect(capsule.width, closeTo(520, 1));
     expect(capsule.center.dx, closeTo(400, 1));
   });
 

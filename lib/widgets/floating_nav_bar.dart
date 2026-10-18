@@ -11,7 +11,7 @@ class FloatingNavItem {
 }
 
 /// 悬浮胶囊底部导航：类似液态玻璃的横向圆角矩形，
-/// 宽度为屏幕 1/2、水平居中，浮动于屏幕最底部并留出间隙。
+/// 宽度为屏幕约 65%、水平居中，浮动于屏幕最底部并留出间隙。
 /// 内含若干选项，选中项带滑动指示器；指示器与外圈统一内缩，
 /// 圆弧与外圈同心。
 class FloatingNavBar extends StatelessWidget {
@@ -38,8 +38,8 @@ class FloatingNavBar extends StatelessWidget {
   /// 指示器相对外圈的统一内缩量（保证圆弧同心，越小越贴近外圈）。
   static const double indicatorInset = 4;
 
-  /// 胶囊宽度占屏幕宽度的比例（1/2，居中）。
-  static const double capsuleWidthRatio = 0.5;
+  /// 胶囊宽度占屏幕宽度的比例（默认 65%，居中）。
+  static const double capsuleWidthRatio = 0.65;
 
   @override
   Widget build(BuildContext context) {
