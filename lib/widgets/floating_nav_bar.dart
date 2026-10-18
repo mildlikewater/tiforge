@@ -26,7 +26,7 @@ class FloatingNavBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   /// 胶囊高度（外圈圆角取半高，呈全圆头）。
-  static const double barHeight = 50;
+  static const double barHeight = 54;
 
   /// 胶囊与屏幕底边的间隙。
   static const double bottomGap = 8;
