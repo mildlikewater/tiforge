@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_experience.dart';
 import '../theme/app_constants.dart';
+import '../theme/design_tokens.dart';
 import 'number_keypad.dart';
 
 /// 数字框：单击弹出本软件自带的小键盘编辑，长按约 0.7s 后上下滑动调节。
@@ -41,6 +42,9 @@ class DragNumberField extends StatefulWidget {
 
   /// 无边框竖排模式：标签在上、数值在下，用于卡片右侧的损耗输入。
   final bool bare;
+
+  /// 是否高亮为当前主动参数（边框与标签用主色）。
+  final bool active;
   final String Function(double)? formatValue;
 
   const DragNumberField({
@@ -60,6 +64,7 @@ class DragNumberField extends StatefulWidget {
     this.decimals = 0,
     this.dense = false,
     this.bare = false,
+    this.active = false,
     this.formatValue,
   });
 
@@ -163,15 +168,16 @@ class _DragNumberFieldState extends State<DragNumberField> {
               context,
               const Duration(milliseconds: 150),
             ),
+            height: widget.bare ? null : kTileHeight,
             padding: EdgeInsets.symmetric(
               horizontal: widget.bare
                   ? 2
-                  : (widget.dense ? 8 : (widget.compact ? 6 : kSpace10)),
-              vertical: widget.bare ? 1 : (widget.dense ? 5 : kSpace8),
+                  : (widget.dense ? 8 : kSpace10),
+              vertical: widget.bare ? 1 : (widget.dense ? 4 : 5),
             ),
             decoration: widget.bare
                 ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(kRadiusChip),
                     border: _editing || _armed || _rejected
                         ? Border.all(
                             color: _rejected ? cs.error : cs.primary,
@@ -179,19 +185,11 @@ class _DragNumberFieldState extends State<DragNumberField> {
                           )
                         : null,
                   )
-                : BoxDecoration(
-                    color: cs.surfaceContainerHighest.withAlpha(
-                      _editing ? 220 : (_armed ? 220 : 120),
-                    ),
-                    borderRadius: BorderRadius.circular(kRadius12),
-                    border: Border.all(
-                      color: _editing || _armed
-                          ? cs.primary
-                          : (_rejected
-                                ? cs.error
-                                : cs.outlineVariant.withAlpha(140)),
-                      width: _editing || _armed || _rejected ? 2 : 1.2,
-                    ),
+                : appTileDecoration(
+                    cs.primary,
+                    active: widget.active || _editing || _armed,
+                    rejected: _rejected,
+                    error: cs.error,
                   ),
             child: Stack(
               clipBehavior: Clip.none,
@@ -211,9 +209,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
                                 widget.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: cs.onSurfaceVariant,
+                                style: AppTextStyles.label.copyWith(
+                                  color: AppPalette.inkSecondary,
                                 ),
                               ),
                             ),
@@ -230,9 +227,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
                                         controller: _editCtrl,
                                         readOnly: true,
                                         textAlign: TextAlign.right,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
+                                        style: AppTextStyles.value(
+                                          size: 16,
                                           color: cs.primary,
                                         ),
                                         decoration: const InputDecoration(
@@ -246,12 +242,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
                                       alignment: Alignment.centerRight,
                                       child: Text(
                                         display,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: _armed
-                                              ? cs.primary
-                                              : cs.onSurface,
+                                        style: AppTextStyles.value(
+                                          size: 16,
+                                          color: _armed ? cs.primary : AppPalette.ink,
                                         ),
                                       ),
                                     ),
@@ -272,12 +265,23 @@ class _DragNumberFieldState extends State<DragNumberField> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: widget.compact ? 9 : 10,
-                                      color: cs.onSurfaceVariant,
+                                    style: AppTextStyles.label.copyWith(
+                                      color: widget.active || _editing || _armed
+                                          ? cs.primary
+                                          : AppPalette.inkSecondary,
                                     ),
                                   ),
                                 ),
+                                if (!widget.compact && widget.unit.isNotEmpty) ...[
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    widget.unit,
+                                    style: AppTextStyles.label.copyWith(
+                                      fontSize: 9,
+                                      color: AppPalette.inkTertiary,
+                                    ),
+                                  ),
+                                ],
                                 if (widget.labelSuffix != null) ...[
                                   const SizedBox(width: 3),
                                   widget.labelSuffix!,
@@ -287,14 +291,13 @@ class _DragNumberFieldState extends State<DragNumberField> {
                             const SizedBox(height: 2),
                             if (_editing)
                               SizedBox(
-                                height: 28,
+                                height: 26,
                                 child: TextField(
                                   controller: _editCtrl,
                                   readOnly: true,
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: widget.compact ? 17 : 19,
-                                    fontWeight: FontWeight.w700,
+                                  style: AppTextStyles.value(
+                                    size: widget.compact ? 16 : 18,
                                     color: cs.primary,
                                   ),
                                   decoration: const InputDecoration(
@@ -310,12 +313,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
                                 child: Text(
                                   display,
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: widget.compact ? 17 : 19,
-                                    fontWeight: FontWeight.w700,
-                                    color: _armed
-                                        ? cs.primary
-                                        : cs.onSurface,
+                                  style: AppTextStyles.value(
+                                    size: widget.compact ? 16 : 18,
+                                    color: _armed ? cs.primary : AppPalette.ink,
                                   ),
                                 ),
                               ),
@@ -342,9 +342,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
             widget.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9.5,
-              color: cs.onSurfaceVariant,
+            style: AppTextStyles.label.copyWith(
+              color: AppPalette.inkSecondary,
             ),
           ),
         ),
@@ -357,9 +356,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
               controller: _editCtrl,
               readOnly: true,
               textAlign: TextAlign.left,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
+              style: AppTextStyles.numeric(
+                size: 11,
                 color: cs.primary,
               ),
               decoration: const InputDecoration(
@@ -372,10 +370,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
         else
           Text(
             display,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: _armed ? cs.primary : cs.onSurface,
+            style: AppTextStyles.numeric(
+              size: 11,
+              color: _armed ? cs.primary : AppPalette.ink,
             ),
           ),
       ],
@@ -392,9 +389,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 8.5,
-            color: cs.onSurfaceVariant,
+          style: AppTextStyles.label.copyWith(
+            fontSize: 9.5,
+            color: AppPalette.inkSecondary,
           ),
         ),
         const SizedBox(height: 1),
@@ -405,9 +402,8 @@ class _DragNumberFieldState extends State<DragNumberField> {
               controller: _editCtrl,
               readOnly: true,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+              style: AppTextStyles.numeric(
+                size: 11,
                 color: cs.primary,
               ),
               decoration: const InputDecoration(
@@ -421,10 +417,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
           Text(
             display,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: _armed ? cs.primary : cs.onSurface,
+            style: AppTextStyles.numeric(
+              size: 11,
+              color: _armed ? cs.primary : AppPalette.ink,
             ),
           ),
       ],
@@ -494,14 +489,15 @@ class _DragNumberFieldState extends State<DragNumberField> {
                 child: Container(
                   width: 20,
                   height: 20,
-                  decoration: const BoxDecoration(
-                    color: Colors.red,
+                  decoration: BoxDecoration(
+                    color: AppPalette.surface,
                     shape: BoxShape.circle,
+                    border: Border.all(color: AppPalette.hairlineStrong),
                   ),
                   child: const Icon(
                     Icons.close,
                     size: 13,
-                    color: Colors.white,
+                    color: AppPalette.inkSecondary,
                   ),
                 ),
               ),

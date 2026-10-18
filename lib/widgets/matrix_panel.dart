@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import '../theme/app_experience.dart';
 import 'package:provider/provider.dart';
+
 import '../models/forging_provider.dart';
+import '../theme/app_experience.dart';
 import '../theme/app_constants.dart';
+import '../theme/design_tokens.dart';
 import 'drag_number_field.dart';
 
 /// 毛坯参数 2×2 面板：单击数字弹出自带小键盘输入，不支持长按拖动。
@@ -15,71 +17,79 @@ class MatrixPanel extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Container(
-      decoration: surfaceBoxDecoration(
-        cs,
-        radius: kRadius24,
-        colorAlpha: 64,
-        borderAlpha: 128,
-        borderWidth: 1.5,
-      ),
-      padding: const EdgeInsets.all(kSpace12),
+      decoration: appCardDecoration(),
+      padding: const EdgeInsets.all(kCardPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // 两行都等高：形状开关、边长、重量、长度四个格子高度一致
-          IntrinsicHeight(
+          SizedBox(
+            height: kTileHeight,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _buildShapeToggle(context, p, cs)),
-                const SizedBox(width: kSpace10),
+                const SizedBox(width: kRowGap),
                 Expanded(
-                  child: _buildParamCell(
-                    label: p.isSquare ? '边长 mm' : '直径 mm',
-                    decimals: p.displayDecimals,
+                  child: DragNumberField(
+                    label: p.isSquare ? '边长' : '直径',
                     value: p.sideOrDiameter,
-                    active: p.isParamActive(ParamType.side),
+                    min: kMinInputValue,
+                    max: kMaxInputValue,
+                    unit: 'mm',
+                    step: 1,
+                    decimals: p.displayDecimals,
+                    enableDrag: false,
+                    active: p.isParamLatest(ParamType.side),
                     onChanged: (v) {
                       p.setSideOrDiameter(v);
                       return true;
                     },
-                    cs: cs,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: kSpace10),
-          IntrinsicHeight(
+          const SizedBox(height: kRowGap),
+          SizedBox(
+            height: kTileHeight,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _buildParamCell(
+                  child: DragNumberField(
                     label: '重量',
+                    labelSuffix: _weightUnitChip(context, p, cs),
                     value: p.displayWeightForUnit(),
-                    active: p.isParamActive(ParamType.weight),
-                    suffix: _weightUnitChip(context, p, cs),
+                    min: kMinInputValue,
+                    max: kMaxInputValue,
+                    unit: '',
+                    step: 1,
+                    enableDrag: false,
                     formatValue: formatWeightText,
+                    active: p.isParamLatest(ParamType.weight),
                     onChanged: (v) {
                       p.setWeight(p.weightInputToKg(v));
                       return true;
                     },
-                    cs: cs,
                   ),
                 ),
-                const SizedBox(width: kSpace10),
+                const SizedBox(width: kRowGap),
                 Expanded(
-                  child: _buildParamCell(
-                    label: '长度 mm',
-                    decimals: p.displayDecimals,
+                  child: DragNumberField(
+                    label: '长度',
                     value: p.length,
-                    active: p.isParamActive(ParamType.length),
+                    min: kMinInputValue,
+                    max: kMaxInputValue,
+                    unit: 'mm',
+                    step: 1,
+                    decimals: p.displayDecimals,
+                    enableDrag: false,
+                    active: p.isParamLatest(ParamType.length),
                     onChanged: (v) {
                       p.setLength(v);
                       return true;
                     },
-                    cs: cs,
                   ),
                 ),
               ],
@@ -90,51 +100,11 @@ class MatrixPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildParamCell({
-    required String label,
-    required double value,
-    required bool active,
-    required bool Function(double) onChanged,
-    required ColorScheme cs,
-    Widget? suffix,
-    String Function(double)? formatValue,
-    int decimals = 0,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      fit: StackFit.expand,
-      children: [
-        DragNumberField(
-          label: label,
-          labelSuffix: suffix,
-          value: value,
-          min: kMinInputValue,
-          max: kMaxInputValue,
-          unit: '',
-          step: 1,
-          enableDrag: false,
-          formatValue: formatValue,
-          decimals: decimals,
-          onChanged: onChanged,
-        ),
-        if (active)
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: cs.primary,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _weightUnitChip(BuildContext context, ForgingProvider p, ColorScheme cs) {
+  Widget _weightUnitChip(
+    BuildContext context,
+    ForgingProvider p,
+    ColorScheme cs,
+  ) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       // 吞掉单击，避免点到单位时误开输入键盘
@@ -147,92 +117,100 @@ class MatrixPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
-          color: cs.primaryContainer.withAlpha(160),
-          borderRadius: BorderRadius.circular(4),
+          color: appTint(cs.primary, .08),
+          borderRadius: BorderRadius.circular(kRadiusChip),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               p.weightUnitLabel,
-              style: TextStyle(
-                fontSize: 10,
+              style: AppTextStyles.label.copyWith(
                 fontWeight: FontWeight.w600,
-                color: cs.onPrimaryContainer,
+                color: cs.primary,
               ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.swap_vert, size: 9, color: cs.onPrimaryContainer),
+            Icon(Icons.swap_vert, size: 9, color: cs.primary),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildShapeToggle(BuildContext context, ForgingProvider p, ColorScheme cs) {
+  /// 方/圆切换：两个 56 高的形状格，选中项淡主色底 + 主色细边。
+  Widget _buildShapeToggle(
+    BuildContext context,
+    ForgingProvider p,
+    ColorScheme cs,
+  ) {
     final isSq = p.isSquare;
 
+    return Row(
+      key: const ValueKey('matrixShapeToggle'),
+      children: [
+        Expanded(
+          child: _shapeCell(
+            context,
+            cs,
+            selected: isSq,
+            icon: Icons.square_outlined,
+            onTap: () {
+              if (!isSq) _switchShape(context, p, ShapeType.square);
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _shapeCell(
+            context,
+            cs,
+            selected: !isSq,
+            icon: Icons.circle_outlined,
+            onTap: () {
+              if (isSq) _switchShape(context, p, ShapeType.round);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _switchShape(BuildContext context, ForgingProvider p, ShapeType type) {
+    AppExperience.of(context).light();
+    FocusManager.instance.primaryFocus?.unfocus();
+    p.setShapeType(type);
+  }
+
+  Widget _shapeCell(
+    BuildContext context,
+    ColorScheme cs, {
+    required bool selected,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        AppExperience.of(context).light();
-        FocusManager.instance.primaryFocus?.unfocus();
-        p.setShapeType(isSq ? ShapeType.round : ShapeType.square);
-      },
-      child: Container(
-        key: const ValueKey('matrixShapeToggle'),
-        height: 52,
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(kRadius12),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppExperience.of(context).motion(
+          context,
+          const Duration(milliseconds: 150),
         ),
-        // 不使用 LayoutBuilder（它不支持 IntrinsicHeight 的固有尺寸查询）。
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            AnimatedAlign(
-              duration: AppExperience.of(context).motion(
-                context,
-                const Duration(milliseconds: 400),
-              ),
-              curve: Curves.elasticOut,
-              alignment: isSq
-                  ? Alignment.centerLeft
-                  : Alignment.centerRight,
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(kRadius12),
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: Icon(
-                      Icons.square_outlined,
-                      size: 26,
-                      color: isSq ? cs.onPrimary : cs.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Icon(
-                      Icons.circle_outlined,
-                      size: 26,
-                      color: !isSq ? cs.onPrimary : cs.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        decoration: BoxDecoration(
+          color: selected ? appTint(cs.primary) : AppPalette.fill,
+          borderRadius: BorderRadius.circular(kRadiusControl),
+          border: Border.all(
+            color: selected ? cs.primary : AppPalette.hairline,
+            width: selected ? 1.2 : 1,
+          ),
+        ),
+        child: Center(
+          child: Icon(
+            icon,
+            size: 24,
+            color: selected ? cs.primary : AppPalette.inkTertiary,
+          ),
         ),
       ),
     );

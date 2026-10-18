@@ -5,6 +5,8 @@ import 'pages/calculator_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/solver_page.dart';
 import 'theme/app_experience.dart';
+import 'theme/app_theme.dart';
+import 'theme/design_tokens.dart';
 import 'widgets/floating_nav_bar.dart';
 import 'widgets/scheme_panel.dart';
 
@@ -31,11 +33,6 @@ class _AppView extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
     final seed = p.themeColorOption.seed;
-    ThemeData themeFor(Brightness brightness) => ThemeData(
-      colorSchemeSeed: seed,
-      useMaterial3: true,
-      brightness: brightness,
-    );
 
     return AppExperienceScope(
       experience: AppExperience(
@@ -45,13 +42,9 @@ class _AppView extends StatelessWidget {
       child: MaterialApp(
         title: 'TiForge',
         debugShowCheckedModeBanner: false,
-        theme: themeFor(Brightness.light),
-        darkTheme: themeFor(Brightness.dark),
-        themeMode: switch (p.themeModeSetting) {
-          ThemeModeSetting.light => ThemeMode.light,
-          ThemeModeSetting.dark => ThemeMode.dark,
-          ThemeModeSetting.system => ThemeMode.system,
-        },
+        // 当前只提供浅色版；深色主题待视觉适配后再开放。
+        theme: buildAppTheme(seed),
+        themeMode: ThemeMode.light,
         home: const AppShell(),
       ),
     );
@@ -77,7 +70,6 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final goingRight = _currentIndex > _previousIndex;
-    final cs = Theme.of(context).colorScheme;
     final experience = AppExperience.of(context);
     final panelDuration = experience.motion(
       context,
@@ -95,7 +87,7 @@ class _AppShellState extends State<AppShell> {
         if (!didPop && _schemesOpen) _closeSchemes();
       },
       child: Scaffold(
-        // 内容延伸到底部，滚动时从悬浮胶囊下方穿过（毛玻璃效果）
+        // 内容延伸到底部，滚动时从悬浮胶囊两侧与下方穿过。
         extendBody: true,
         body: Stack(
           children: [
@@ -143,7 +135,7 @@ class _AppShellState extends State<AppShell> {
                           opacity: _schemesOpen ? 1 : 0,
                           duration: panelDuration,
                           child: ColoredBox(
-                            color: Colors.black.withValues(alpha: 0.35),
+                            color: AppPalette.ink.withValues(alpha: 0.28),
                           ),
                         ),
                       ),
@@ -156,14 +148,20 @@ class _AppShellState extends State<AppShell> {
                             : const Offset(-1, 0),
                         duration: panelDuration,
                         curve: Curves.easeOutCubic,
-                        child: Material(
-                          elevation: 20,
-                          color: cs.surface,
-                          child: SizedBox(
-                            width: 300,
-                            height: double.infinity,
-                            child: SchemePanel(onClose: _closeSchemes),
+                        child: Container(
+                          width: 300,
+                          height: double.infinity,
+                          decoration: const BoxDecoration(
+                            color: AppPalette.page,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Color(0x33101A21),
+                                blurRadius: 24,
+                                offset: Offset(6, 0),
+                              ),
+                            ],
                           ),
+                          child: SchemePanel(onClose: _closeSchemes),
                         ),
                       ),
                     ),

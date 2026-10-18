@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/forging_provider.dart';
 import '../models/sequence.dart';
 import '../theme/app_constants.dart';
+import '../theme/design_tokens.dart';
 import 'drag_number_field.dart';
 import 'shape_picker.dart';
 
@@ -19,7 +21,10 @@ class SequencePanel extends StatelessWidget {
       return const Center(
         child: Text(
           '请输入毛坯参数后开始计算',
-          style: TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(
+            fontSize: 13,
+            color: AppPalette.inkTertiary,
+          ),
         ),
       );
     }
@@ -28,10 +33,10 @@ class SequencePanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _BaseSummary(p),
-        const SizedBox(height: kSpace12),
+        const SizedBox(height: kCardGap),
         for (var i = 0; i < steps.length; i++) ...[
           _StepCard(index: i, step: steps[i]),
-          const SizedBox(height: kSpace10),
+          const SizedBox(height: kCardGap),
         ],
         if (steps.isEmpty)
           const Padding(
@@ -39,27 +44,103 @@ class SequencePanel extends StatelessWidget {
             child: Center(
               child: Text(
                 '点击下方加号新增一步',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppPalette.inkTertiary,
+                ),
               ),
             ),
           ),
-        Row(
-          children: [
-            IconButton(
-              onPressed: p.canUndo ? p.undo : null,
-              tooltip: '撤销',
-              icon: const Icon(Icons.undo),
+        _Actions(p: p),
+      ],
+    );
+  }
+}
+
+class _Actions extends StatelessWidget {
+  final ForgingProvider p;
+
+  const _Actions({required this.p});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return Row(
+      children: [
+        Container(
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppPalette.surface,
+            borderRadius: BorderRadius.circular(kRadiusControl),
+            border: Border.all(color: AppPalette.hairline),
+          ),
+          child: Row(
+            children: [
+              _IconAction(
+                icon: Icons.undo,
+                enabled: p.canUndo,
+                onTap: p.undo,
+              ),
+              Container(width: 1, height: 42, color: AppPalette.hairline),
+              _IconAction(
+                icon: Icons.redo,
+                enabled: p.canRedo,
+                onTap: p.redo,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SizedBox(
+            height: 42,
+            child: FilledButton.icon(
+              onPressed: p.addSequenceStep,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('新增一步'),
+              style: FilledButton.styleFrom(
+                backgroundColor: appTint(cs.primary),
+                foregroundColor: cs.primary,
+                side: BorderSide(color: cs.primary),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(kRadiusControl),
+                ),
+              ),
             ),
-            IconButton(
-              onPressed: p.canRedo ? p.redo : null,
-              tooltip: '重做',
-              icon: const Icon(Icons.redo),
-            ),
-            const SizedBox(width: kSpace8),
-            Expanded(child: _AddButton(onPressed: p.addSequenceStep)),
-          ],
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _IconAction extends StatelessWidget {
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _IconAction({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 42,
+      height: 42,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        onPressed: enabled ? onTap : null,
+        icon: Icon(
+          icon,
+          size: 20,
+          color: enabled ? AppPalette.inkSecondary : AppPalette.inkTertiary,
+        ),
+      ),
     );
   }
 }
@@ -74,11 +155,8 @@ class _BaseSummary extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: kSpace12,
-        vertical: kSpace8,
-      ),
-      decoration: surfaceBoxDecoration(cs, radius: kRadius14),
+      padding: const EdgeInsets.all(kCardPadding),
+      decoration: appCardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -89,28 +167,34 @@ class _BaseSummary extends StatelessWidget {
                 size: 18,
                 color: cs.primary,
               ),
-              const SizedBox(width: kSpace8),
+              const SizedBox(width: 8),
+              Text(
+                '毛坯',
+                style: AppTextStyles.label.copyWith(
+                  color: AppPalette.inkTertiary,
+                ),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '毛坯：${p.isSquare ? '边长' : '直径'} ${formatDimension(p.sideOrDiameter, p.displayPrecision)} mm　长度 ${formatDimension(p.length, p.displayPrecision)} mm',
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  '${p.isSquare ? '方坯' : '圆坯'} ${formatDimension(p.sideOrDiameter, p.displayPrecision)} × ${formatDimension(p.length, p.displayPrecision)} mm',
+                  style: AppTextStyles.numeric(size: 13),
                 ),
               ),
               Text(
                 p.formatDisplayWeight(p.weight),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
-                ),
+                style: AppTextStyles.numeric(size: 13),
               ),
             ],
           ),
           if (p.cumulativeLoss > 1e-6) ...[
-            const SizedBox(height: kSpace2),
+            const SizedBox(height: 4),
             Text(
               '累计损耗 ${(p.cumulativeLoss * 100).toStringAsFixed(1)}% · 净重 ${p.formatDisplayWeight(p.netWeightKg)}',
-              style: TextStyle(fontSize: 10.5, color: cs.outline),
+              style: AppTextStyles.caption.copyWith(
+                color: AppPalette.inkTertiary,
+                fontFeatures: AppTextStyles.tabular,
+              ),
             ),
           ],
         ],
@@ -144,30 +228,14 @@ class _StepCard extends StatelessWidget {
       background: _deleteBackground(cs, Alignment.centerLeft),
       secondaryBackground: _deleteBackground(cs, Alignment.centerRight),
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: kSpace10,
-          vertical: kSpace10,
-        ),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(kRadius16),
-          border: Border.all(
-            color: cs.outlineVariant.withAlpha(100),
-            width: 1.3,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: cs.shadow.withAlpha(16),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.all(kCardPadding),
+        decoration: appCardDecoration(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 整行等高：字段、形状按钮、镦/拔与右侧信息列在同一高度内对齐
-            IntrinsicHeight(
+            SizedBox(
+              height: kTileHeight,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -176,36 +244,38 @@ class _StepCard extends StatelessWidget {
                     shape: shape,
                     onSelected: (s) => p.setSequenceStepShape(index, s),
                   ),
-                  const SizedBox(width: kSpace8),
+                  const SizedBox(width: 8),
                   if (squareRound) ...[
                     // 方坯/圆坯：镦/拔 + 边长(直径) + 长度 + 变形/高径比/损耗
                     Center(
                       child: SizedBox(
-                        width: 26,
+                        width: 22,
                         child: Text(
                           label,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: label == '-' ? cs.outline : cs.onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: label == '-'
+                                ? AppPalette.inkTertiary
+                                : AppPalette.inkSecondary,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: kSpace6),
+                    const SizedBox(width: 6),
                     Expanded(child: _field(context, p, cs, 0, stepStep)),
-                    const SizedBox(width: kSpace6),
+                    const SizedBox(width: 6),
                     Expanded(child: _field(context, p, cs, 1, stepStep)),
-                    const SizedBox(width: kSpace6),
+                    const SizedBox(width: 6),
                     Center(
                       child: SizedBox(
-                        width: 62,
+                        width: 64,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _deformationInfo(cs, deformation, aspectRatio),
-                            const SizedBox(height: 1),
+                            _deformationInfo(deformation, aspectRatio),
+                            const SizedBox(height: 2),
                             _lossField(p, oneLine: true),
                           ],
                         ),
@@ -214,7 +284,7 @@ class _StepCard extends StatelessWidget {
                   ] else ...[
                     // 成品形状：3 或 4 个尺寸参数 + 右侧损耗
                     for (var f = 0; f < shape.fieldCount; f++) ...[
-                      if (f > 0) const SizedBox(width: kSpace6),
+                      if (f > 0) const SizedBox(width: 6),
                       Expanded(
                         child: _field(
                           context,
@@ -226,7 +296,7 @@ class _StepCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(width: kSpace6),
+                    const SizedBox(width: 6),
                     Center(
                       child: SizedBox(
                         width: 36,
@@ -238,8 +308,8 @@ class _StepCard extends StatelessWidget {
               ),
             ),
             if (stats.isNotEmpty) ...[
-              const SizedBox(height: kSpace6),
-              _statsRow(cs, stats),
+              const SizedBox(height: 8),
+              _statsRow(stats),
             ],
           ],
         ),
@@ -266,26 +336,31 @@ class _StepCard extends StatelessWidget {
   }
 
   /// 成品形状卡片的派生信息：净重与形状特征值（居中显示）。
-  Widget _statsRow(ColorScheme cs, List<StepStat> stats) {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: kSpace12,
-      runSpacing: 2,
-      children: [
-        for (final stat in stats)
-          Text(
-            '${stat.label} ${stat.value}',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w500,
-              color: cs.outline,
+  Widget _statsRow(List<StepStat> stats) {
+    return Container(
+      padding: const EdgeInsets.only(top: 8),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppPalette.hairline)),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 12,
+        runSpacing: 2,
+        children: [
+          for (final stat in stats)
+            Text(
+              '${stat.label} ${stat.value}',
+              style: AppTextStyles.caption.copyWith(
+                color: AppPalette.inkSecondary,
+                fontFeatures: AppTextStyles.tabular,
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
-  /// 单个尺寸输入框（主动尺寸右上角带小圆点，与毛坯卡片一致）。
+  /// 单个尺寸输入框：主动尺寸用主色边框与标签标识。
   Widget _field(
     BuildContext context,
     ForgingProvider p,
@@ -295,41 +370,23 @@ class _StepCard extends StatelessWidget {
     bool compact = false,
   }) {
     var lastResult = StepEditResult.ok;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        DragNumberField(
-          label: p.sequenceStepFieldLabel(index, field),
-          value: p.sequenceStepFieldValue(index, field),
-          min: p.sequenceStepFieldMin(index, field),
-          max: kMaxInputValue,
-          unit: 'mm',
-          step: stepStep,
-          compact: compact,
-          decimals: p.displayDecimals,
-          onChanged: (v) {
-            lastResult = p.setSequenceStepField(index, field, v);
-            return lastResult == StepEditResult.ok;
-          },
-          onRejected: (fromDrag) {
-            if (fromDrag) return;
-            _showRejectMessage(context, p.sequenceStepShape(index), lastResult);
-          },
-        ),
-        if (p.sequenceStepFieldIsActive(index, field))
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: cs.primary,
-              ),
-            ),
-          ),
-      ],
+    return DragNumberField(
+      label: p.sequenceStepFieldLabel(index, field),
+      value: p.sequenceStepFieldValue(index, field),
+      min: p.sequenceStepFieldMin(index, field),
+      max: kMaxInputValue,
+      unit: 'mm',
+      step: stepStep,
+      compact: compact,
+      decimals: p.displayDecimals,
+      onChanged: (v) {
+        lastResult = p.setSequenceStepField(index, field, v);
+        return lastResult == StepEditResult.ok;
+      },
+      onRejected: (fromDrag) {
+        if (fromDrag) return;
+        _showRejectMessage(context, p.sequenceStepShape(index), lastResult);
+      },
     );
   }
 
@@ -359,11 +416,7 @@ class _StepCard extends StatelessWidget {
   }
 
   /// 变形百分比 + 变形后高径比；无法计算时显示 "-"。
-  Widget _deformationInfo(
-    ColorScheme cs,
-    double? deformation,
-    double? aspectRatio,
-  ) {
+  Widget _deformationInfo(double? deformation, double? aspectRatio) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -374,10 +427,11 @@ class _StepCard extends StatelessWidget {
                 ? '变形 -'
                 : '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
+            style: AppTextStyles.label.copyWith(
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: cs.onSurfaceVariant,
+              color: AppPalette.inkSecondary,
+              fontFeatures: AppTextStyles.tabular,
             ),
           ),
         ),
@@ -389,10 +443,9 @@ class _StepCard extends StatelessWidget {
                 ? '高径比 -'
                 : '高径比 ${aspectRatio.toStringAsFixed(2)}',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: cs.outline,
+            style: AppTextStyles.label.copyWith(
+              color: AppPalette.inkTertiary,
+              fontFeatures: AppTextStyles.tabular,
             ),
           ),
         ),
@@ -406,30 +459,9 @@ class _StepCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: kSpace20),
       decoration: BoxDecoration(
         color: cs.errorContainer,
-        borderRadius: BorderRadius.circular(kRadius16),
+        borderRadius: BorderRadius.circular(kRadiusCard),
       ),
       child: Icon(Icons.delete_outline, color: cs.onErrorContainer),
-    );
-  }
-}
-
-class _AddButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _AddButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton.tonalIcon(
-      onPressed: onPressed,
-      icon: const Icon(Icons.add),
-      label: const Text('新增一步'),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kRadius14),
-        ),
-      ),
     );
   }
 }
