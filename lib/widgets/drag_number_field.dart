@@ -171,9 +171,11 @@ class _DragNumberFieldState extends State<DragNumberField> {
             height: widget.bare ? null : kTileHeight,
             padding: EdgeInsets.symmetric(
               horizontal: widget.bare
-                  ? 2
+                  ? (widget.dense ? 0 : 2)
                   : (widget.dense ? 8 : kSpace10),
-              vertical: widget.bare ? 1 : (widget.dense ? 4 : 5),
+              vertical: widget.bare
+                  ? (widget.dense ? 0 : 1)
+                  : (widget.dense ? 4 : 5),
             ),
             decoration: widget.bare
                 ? BoxDecoration(

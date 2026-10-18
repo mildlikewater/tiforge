@@ -271,7 +271,7 @@ class _StepCard extends StatelessWidget {
                     // 三行信息：标签左对齐、数值右对齐，统一 10.5 / w600
                     Center(
                       child: SizedBox(
-                        width: 78,
+                        width: 70,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
