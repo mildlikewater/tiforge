@@ -26,57 +26,64 @@ class MatrixPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(child: _buildShapeToggle(context, p, cs)),
-              const SizedBox(width: kSpace10),
-              Expanded(
-                child: _buildParamCell(
-                  label: p.isSquare ? '边长 mm' : '直径 mm',
-                  decimals: p.displayDecimals,
-                  value: p.sideOrDiameter,
-                  active: p.isParamActive(ParamType.side),
-                  onChanged: (v) {
-                    p.setSideOrDiameter(v);
-                    return true;
-                  },
-                  cs: cs,
+          // 两行都等高：形状开关、边长、重量、长度四个格子高度一致
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _buildShapeToggle(context, p, cs)),
+                const SizedBox(width: kSpace10),
+                Expanded(
+                  child: _buildParamCell(
+                    label: p.isSquare ? '边长 mm' : '直径 mm',
+                    decimals: p.displayDecimals,
+                    value: p.sideOrDiameter,
+                    active: p.isParamActive(ParamType.side),
+                    onChanged: (v) {
+                      p.setSideOrDiameter(v);
+                      return true;
+                    },
+                    cs: cs,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: kSpace10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildParamCell(
-                  label: '重量',
-                  value: p.displayWeightForUnit(),
-                  active: p.isParamActive(ParamType.weight),
-                  suffix: _weightUnitChip(context, p, cs),
-                  formatValue: formatWeightText,
-                  onChanged: (v) {
-                    p.setWeight(p.weightInputToKg(v));
-                    return true;
-                  },
-                  cs: cs,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _buildParamCell(
+                    label: '重量',
+                    value: p.displayWeightForUnit(),
+                    active: p.isParamActive(ParamType.weight),
+                    suffix: _weightUnitChip(context, p, cs),
+                    formatValue: formatWeightText,
+                    onChanged: (v) {
+                      p.setWeight(p.weightInputToKg(v));
+                      return true;
+                    },
+                    cs: cs,
+                  ),
                 ),
-              ),
-              const SizedBox(width: kSpace10),
-              Expanded(
-                child: _buildParamCell(
-                  label: '长度 mm',
-                  decimals: p.displayDecimals,
-                  value: p.length,
-                  active: p.isParamActive(ParamType.length),
-                  onChanged: (v) {
-                    p.setLength(v);
-                    return true;
-                  },
-                  cs: cs,
+                const SizedBox(width: kSpace10),
+                Expanded(
+                  child: _buildParamCell(
+                    label: '长度 mm',
+                    decimals: p.displayDecimals,
+                    value: p.length,
+                    active: p.isParamActive(ParamType.length),
+                    onChanged: (v) {
+                      p.setLength(v);
+                      return true;
+                    },
+                    cs: cs,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -95,6 +102,7 @@ class MatrixPanel extends StatelessWidget {
   }) {
     return Stack(
       clipBehavior: Clip.none,
+      fit: StackFit.expand,
       children: [
         DragNumberField(
           label: label,
@@ -137,7 +145,7 @@ class MatrixPanel extends StatelessWidget {
         p.toggleWeightUnit();
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: cs.primaryContainer.withAlpha(160),
           borderRadius: BorderRadius.circular(4),
@@ -148,13 +156,13 @@ class MatrixPanel extends StatelessWidget {
             Text(
               p.weightUnitLabel,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: cs.onPrimaryContainer,
               ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.swap_vert, size: 10, color: cs.onPrimaryContainer),
+            Icon(Icons.swap_vert, size: 9, color: cs.onPrimaryContainer),
           ],
         ),
       ),
@@ -172,63 +180,59 @@ class MatrixPanel extends StatelessWidget {
         p.setShapeType(isSq ? ShapeType.round : ShapeType.square);
       },
       child: Container(
+        key: const ValueKey('matrixShapeToggle'),
         height: 52,
         decoration: BoxDecoration(
           color: cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(kRadius12),
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final halfW = constraints.maxWidth / 2;
-
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedAlign(
-                  duration: AppExperience.of(context).motion(
-                    context,
-                    const Duration(milliseconds: 400),
+        // 不使用 LayoutBuilder（它不支持 IntrinsicHeight 的固有尺寸查询）。
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedAlign(
+              duration: AppExperience.of(context).motion(
+                context,
+                const Duration(milliseconds: 400),
+              ),
+              curve: Curves.elasticOut,
+              alignment: isSq
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    borderRadius: BorderRadius.circular(kRadius12),
                   ),
-                  curve: Curves.elasticOut,
-                  alignment: isSq
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
-                  child: Container(
-                    width: halfW,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(kRadius12),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: Icon(
+                      Icons.square_outlined,
+                      size: 26,
+                      color: isSq ? cs.onPrimary : cs.onSurfaceVariant,
                     ),
                   ),
                 ),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: halfW,
-                      child: Center(
-                        child: Icon(
-                          Icons.square_outlined,
-                          size: 26,
-                          color: isSq ? cs.onPrimary : cs.onSurfaceVariant,
-                        ),
-                      ),
+                Expanded(
+                  child: Center(
+                    child: Icon(
+                      Icons.circle_outlined,
+                      size: 26,
+                      color: !isSq ? cs.onPrimary : cs.onSurfaceVariant,
                     ),
-                    SizedBox(
-                      width: halfW,
-                      child: Center(
-                        child: Icon(
-                          Icons.circle_outlined,
-                          size: 26,
-                          color: !isSq ? cs.onPrimary : cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
-            );
-          },
+            ),
+          ],
         ),
       ),
     );

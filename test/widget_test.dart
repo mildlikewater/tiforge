@@ -1349,6 +1349,31 @@ void main() {
     );
   });
 
+  testWidgets('matrix cells share the same height', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    final side = tester.getSize(
+      find.widgetWithText(DragNumberField, '边长 mm'),
+    );
+    final weight = tester.getSize(
+      find.widgetWithText(DragNumberField, '重量'),
+    );
+    final length = tester.getSize(
+      find.widgetWithText(DragNumberField, '长度 mm'),
+    );
+    final toggle = tester.getSize(
+      find.byKey(const ValueKey('matrixShapeToggle')),
+    );
+
+    expect(weight.height, closeTo(side.height, 0.5));
+    expect(length.height, closeTo(side.height, 0.5));
+    expect(toggle.height, closeTo(side.height, 0.5));
+  });
+
   testWidgets('keypad decimal input keeps one decimal place', (
     WidgetTester tester,
   ) async {
