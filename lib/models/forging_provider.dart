@@ -157,6 +157,8 @@ class ForgingProvider extends ChangeNotifier {
 
   bool isParamActive(ParamType type) => base.isParamActive(type);
 
+  bool isParamLatest(ParamType type) => base.isParamLatest(type);
+
   /// 按当前重量单位显示理论重量（g 或 kg）。
   double displayWeightForUnit() =>
       settings.weightUnit == WeightUnit.g ? base.weight * 1000 : base.weight;

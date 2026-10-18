@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_experience.dart';
+import '../theme/design_tokens.dart';
 
 /// 本软件自带数字小键盘。
 ///
@@ -39,16 +41,16 @@ class NumberKeypad extends StatelessWidget {
             children: [
               Expanded(child: _digitButton(cs, experience, '0')),
               const SizedBox(width: 6),
-              Expanded(
-                child: _symbolButton(cs, experience, '.', onDecimal),
-              ),
+              Expanded(child: _symbolButton(cs, experience, '.', onDecimal)),
               const SizedBox(width: 6),
               Expanded(
                 child: _actionButton(
                   experience: experience,
-                  color: Colors.red.shade600,
+                  background: AppPalette.fillStrong,
+                  foreground: AppPalette.inkSecondary,
+                  borderColor: AppPalette.hairline,
                   icon: Icons.arrow_back,
-                  iconSize: 24,
+                  iconSize: 22,
                   onTap: onBackspace,
                 ),
               ),
@@ -62,9 +64,11 @@ class NumberKeypad extends StatelessWidget {
             width: double.infinity,
             child: _actionButton(
               experience: experience,
-              color: Colors.green.shade600,
+              background: cs.primary,
+              foreground: Colors.white,
+              borderColor: cs.primary,
               icon: Icons.check_rounded,
-              iconSize: 30,
+              iconSize: 26,
               onTap: onConfirm,
             ),
           ),
@@ -80,9 +84,11 @@ class NumberKeypad extends StatelessWidget {
               Expanded(
                 child: _actionButton(
                   experience: experience,
-                  color: Colors.red.shade600,
+                  background: AppPalette.fillStrong,
+                  foreground: AppPalette.inkSecondary,
+                  borderColor: AppPalette.hairline,
                   icon: Icons.arrow_back,
-                  iconSize: 24,
+                  iconSize: 22,
                   onTap: onBackspace,
                 ),
               ),
@@ -90,9 +96,11 @@ class NumberKeypad extends StatelessWidget {
               Expanded(
                 child: _actionButton(
                   experience: experience,
-                  color: Colors.green.shade600,
+                  background: cs.primary,
+                  foreground: Colors.white,
+                  borderColor: cs.primary,
                   icon: Icons.check_rounded,
-                  iconSize: 30,
+                  iconSize: 26,
                   onTap: onConfirm,
                 ),
               ),
@@ -102,15 +110,22 @@ class NumberKeypad extends StatelessWidget {
       );
     }
 
-    return Material(
-      elevation: 12,
-      borderRadius: BorderRadius.circular(16),
-      color: cs.surfaceContainerHighest.withAlpha(255),
-      // 底部少留 2：最后一行自带 6 的行间距，使各行格子等高且四周留白均匀。
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
-        child: Column(children: rows),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppPalette.fillStrong,
+        borderRadius: BorderRadius.circular(kRadiusCard),
+        border: Border.all(color: AppPalette.hairline),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F101A21),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
+      // 底部少留 2：最后一行自带 6 的行间距，使各行格子等高。
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+      child: Column(children: rows),
     );
   }
 
@@ -149,7 +164,7 @@ class NumberKeypad extends StatelessWidget {
     return _symbolButton(cs, experience, digit, () => onDigit(digit));
   }
 
-  /// 数字 / 小数点按键：同样的底色与尺寸。
+  /// 数字 / 小数点按键：白底 + 细边。
   Widget _symbolButton(
     ColorScheme cs,
     AppExperience experience,
@@ -157,21 +172,26 @@ class NumberKeypad extends StatelessWidget {
     VoidCallback onTap,
   ) {
     return Material(
-      color: cs.surface,
-      borderRadius: BorderRadius.circular(12),
+      color: AppPalette.surface,
+      borderRadius: BorderRadius.circular(kRadiusControl),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(kRadiusControl),
         onTap: () {
           experience.select();
           onTap();
         },
-        child: Center(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurface,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kRadiusControl),
+            border: Border.all(color: AppPalette.hairline),
+          ),
+          child: Center(
+            child: Text(
+              text,
+              style: AppTextStyles.value(
+                size: 20,
+                color: AppPalette.ink,
+              ),
             ),
           ),
         ),
@@ -179,25 +199,33 @@ class NumberKeypad extends StatelessWidget {
     );
   }
 
-  /// 底部动作格（退格 / 对号）：纯色底 + 白色图标。
+  /// 底部动作格（退格 / 对号）。
   Widget _actionButton({
     required AppExperience experience,
-    required Color color,
+    required Color background,
+    required Color foreground,
+    required Color borderColor,
     required IconData icon,
     required double iconSize,
     required VoidCallback onTap,
   }) {
     return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(12),
+      color: background,
+      borderRadius: BorderRadius.circular(kRadiusControl),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(kRadiusControl),
         onTap: () {
           experience.select();
           onTap();
         },
-        child: Center(
-          child: Icon(icon, color: Colors.white, size: iconSize),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kRadiusControl),
+            border: Border.all(color: borderColor),
+          ),
+          child: Center(
+            child: Icon(icon, color: foreground, size: iconSize),
+          ),
         ),
       ),
     );

@@ -9,14 +9,25 @@ import 'package:tiforge/main.dart';
 import 'package:tiforge/models/forging_provider.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
 import 'package:tiforge/widgets/floating_nav_bar.dart';
+import 'package:tiforge/widgets/matrix_panel.dart';
+import 'package:tiforge/widgets/sequence_panel.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
 import 'package:tiforge/widgets/shape_picker.dart';
 
-Finder _matrixSideField() => find.widgetWithText(DragNumberField, '边长 mm');
+Finder _matrixSideField() => find.descendant(
+  of: find.byType(MatrixPanel),
+  matching: find.widgetWithText(DragNumberField, '边长'),
+);
 
-Finder _matrixLengthField() => find.widgetWithText(DragNumberField, '长度 mm');
+Finder _matrixLengthField() => find.descendant(
+  of: find.byType(MatrixPanel),
+  matching: find.widgetWithText(DragNumberField, '长度'),
+);
 
-Finder _cardSideField() => find.widgetWithText(DragNumberField, '边长').first;
+Finder _cardSideField() => find.descendant(
+  of: find.byType(SequencePanel),
+  matching: find.widgetWithText(DragNumberField, '边长'),
+).first;
 
 Future<void> _tapKeypadDigits(WidgetTester tester, String digits) async {
   for (final d in digits.split('')) {
@@ -83,7 +94,7 @@ void main() {
     expect(find.text('设置'), findsOneWidget);
 
     // 胶囊宽度 = 屏幕宽 × 比例，且水平居中（屏幕宽 800）
-    final capsule = tester.getRect(find.byType(BackdropFilter));
+    final capsule = tester.getRect(find.byKey(FloatingNavBar.capsuleKey));
     expect(
       capsule.width,
       closeTo(800 * FloatingNavBar.capsuleWidthRatio, 1),
@@ -132,7 +143,8 @@ void main() {
 
     expect(find.text('500'), findsOneWidget);
     expect(find.text('800'), findsOneWidget);
-    expect(find.text('毛坯：边长 500 mm　长度 800 mm'), findsOneWidget);
+    expect(find.text('方坯 500 × 800 mm'), findsOneWidget);
+    expect(find.text('毛坯'), findsOneWidget);
   });
 
   testWidgets('card shape picker switches to circle', (
@@ -144,7 +156,10 @@ void main() {
     await _enterBase(tester);
     await _addCard(tester);
 
-    expect(find.text('边长'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(SequencePanel), matching: find.text('边长')),
+      findsOneWidget,
+    );
 
     final shapeButton = find.byType(StepShapeButton);
     await tester.ensureVisible(shapeButton);
@@ -163,8 +178,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('方坯'), findsNothing);
-    expect(find.text('直径'), findsWidgets);
-    expect(find.text('边长'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(SequencePanel), matching: find.text('直径')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(SequencePanel), matching: find.text('边长')),
+      findsNothing,
+    );
   });
 
   testWidgets('plate card shows 3 params and no deformation info', (
@@ -469,7 +490,7 @@ void main() {
     await tester.tap(find.byTooltip('计算方案'));
     await tester.pumpAndSettle();
     expect(find.text('方案 1'), findsOneWidget);
-    expect(find.text('1 个方案'), findsOneWidget);
+    expect(find.textContaining('600×1000'), findsOneWidget);
 
     // 关闭抽屉（点遮罩）
     await tester.tapAt(const Offset(700, 300));
@@ -631,7 +652,7 @@ void main() {
 
     expect(find.text('TA1'), findsOneWidget);
     final gradeText = tester.widget<Text>(find.text('TA1'));
-    expect(gradeText.style?.fontSize, closeTo(22, 1));
+    expect(gradeText.style?.fontSize, closeTo(13, 1));
     await tester.tap(find.text('TA1'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TC4').last);
@@ -682,9 +703,15 @@ void main() {
 
     expect(find.text('TC19'), findsOneWidget);
 
-    final tc19Row = find.widgetWithText(ListTile, 'TC19');
+    final tc19Row = find.ancestor(
+      of: find.text('TC19'),
+      matching: find.byType(InkWell),
+    );
     await tester.tap(
-      find.descendant(of: tc19Row, matching: find.byIcon(Icons.delete_outline)),
+      find.descendant(
+        of: tc19Row.first,
+        matching: find.byIcon(Icons.delete_outline),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -1016,37 +1043,32 @@ void main() {
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
 
-    // 默认浅色（测试环境系统亮度为浅色）
+    // 深色模式入口暂时隐藏，界面固定浅色
+    expect(find.text('主题模式'), findsNothing);
+    expect(find.text('深色'), findsNothing);
     expect(
-      Theme.of(tester.element(find.text('计算'))).brightness,
+      Theme.of(tester.element(find.byType(ListView))).brightness,
       Brightness.light,
     );
 
-    // 切换深色
-    await tester.tap(find.text('深色'));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.text('计算'))).brightness,
-      Brightness.dark,
-    );
+    final before = Theme.of(tester.element(find.byType(ListView))).colorScheme.primary;
 
-    // 切回浅色
-    await tester.tap(find.text('浅色'));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.text('计算'))).brightness,
-      Brightness.light,
-    );
-
-    // 选择主题色
+    // 选择主题色后立即生效
     await tester.ensureVisible(find.text('红色'));
     await tester.tap(find.text('红色'));
     await tester.pumpAndSettle();
 
-    final ctx = tester.element(find.text('设置'));
+    final ctx = tester.element(find.byType(ListView));
     final p = ctx.read<ForgingProvider>();
-    expect(p.themeModeSetting, ThemeModeSetting.light);
     expect(p.themeColorName, '红色');
+    expect(
+      Theme.of(tester.element(find.byType(ListView))).colorScheme.primary,
+      isNot(equals(before)),
+    );
+    expect(
+      Theme.of(tester.element(find.byType(ListView))).brightness,
+      Brightness.light,
+    );
   });
 
   testWidgets('animation switch zeroes page transition duration', (
@@ -1069,7 +1091,7 @@ void main() {
       const Offset(0, -150),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('界面动画'));
+    await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
 
     expect(
@@ -1359,15 +1381,14 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    final side = tester.getSize(
-      find.widgetWithText(DragNumberField, '边长 mm'),
-    );
+    final side = tester.getSize(_matrixSideField());
     final weight = tester.getSize(
-      find.widgetWithText(DragNumberField, '重量'),
+      find.descendant(
+        of: find.byType(MatrixPanel),
+        matching: find.widgetWithText(DragNumberField, '重量'),
+      ),
     );
-    final length = tester.getSize(
-      find.widgetWithText(DragNumberField, '长度 mm'),
-    );
+    final length = tester.getSize(_matrixLengthField());
     final toggle = tester.getSize(
       find.byKey(const ValueKey('matrixShapeToggle')),
     );
@@ -1390,7 +1411,7 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    final sideField = find.widgetWithText(DragNumberField, '边长 mm');
+    final sideField = _matrixSideField();
     await tester.tap(sideField);
     await tester.pumpAndSettle();
     // 精度 0.1：5 行键盘，含小数点，对号整行
@@ -1419,7 +1440,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('605.5'), findsWidgets);
-    expect(find.textContaining('边长 605.5 mm'), findsOneWidget);
+    expect(find.text('方坯 605.5 × 1000.0 mm'), findsOneWidget);
 
     // 第二个小数点被忽略：输入 70..5 得到 70.5
     await tester.tap(sideField);
@@ -1447,5 +1468,43 @@ void main() {
       find.descendant(of: sideField, matching: find.text('70.5')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('narrow screens keep rows aligned without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'square', 'v': [600.0, 1000.0], 'o': [0, 1]},
+        {'s': 'plate', 'v': [950.0, 848.53, 424.26], 'o': [0, 1, 2]},
+        {'s': 'ring', 'v': [507.77, 846.28, 950.0], 'o': [0, 1, 2]},
+        {
+          's': 'stepped',
+          'v': [677.03, 475.0, 677.03, 475.0],
+          'o': [0, 1, 2, 3],
+        },
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    // 四参数卡片在窄屏上不溢出，且四个尺寸格同高
+    for (final label in ['直径1', '长度1', '直径2', '长度2']) {
+      final field = find.descendant(
+        of: find.byType(SequencePanel),
+        matching: find.widgetWithText(DragNumberField, label),
+      );
+      expect(tester.getSize(field).height, closeTo(56, .5), reason: label);
+    }
+    expect(tester.takeException(), isNull);
   });
 }

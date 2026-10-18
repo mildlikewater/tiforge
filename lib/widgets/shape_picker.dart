@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/forge_types.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_experience.dart';
+import '../theme/design_tokens.dart';
 
 /// 形状图标：用几何线稿绘制五种卡片形状（方坯/圆坯/板坯/环管/台阶）。
 class StepShapeIcon extends StatelessWidget {
@@ -99,8 +100,8 @@ class StepShapeButton extends StatefulWidget {
     super.key,
     required this.shape,
     required this.onSelected,
-    this.width = 54,
-    this.height = 52,
+    this.width = 56,
+    this.height = 56,
   });
 
   final StepShape shape;
@@ -144,12 +145,9 @@ class _StepShapeButtonState extends State<StepShapeButton> {
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest.withAlpha(120),
-            borderRadius: BorderRadius.circular(kRadius12),
-            border: Border.all(
-              color: cs.outlineVariant.withAlpha(140),
-              width: 1.2,
-            ),
+            color: AppPalette.fill,
+            borderRadius: BorderRadius.circular(kRadiusControl),
+            border: Border.all(color: AppPalette.hairline),
           ),
           child: Center(
             child: StepShapeIcon(
@@ -175,7 +173,7 @@ Future<StepShape?> showStepShapePicker(
   final size = media.size;
   final padding = media.padding;
   const width = 252.0;
-  const height = 172.0;
+  const height = 180.0;
   const gap = 6.0;
   const margin = 8.0;
 
@@ -230,23 +228,26 @@ class _ShapePickerGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Material(
-      elevation: 10,
-      color: cs.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(kRadius16),
+      elevation: 12,
+      shadowColor: const Color(0x33101A21),
+      color: AppPalette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kRadiusCard),
+        side: const BorderSide(color: AppPalette.hairline),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(kSpace8),
+        padding: const EdgeInsets.all(6),
         child: Column(
           children: [
             for (var row = 0; row < 2; row++) ...[
-              if (row > 0) const SizedBox(height: kSpace4),
+              if (row > 0) const SizedBox(height: 6),
               Expanded(
                 child: Row(
                   children: [
                     for (var col = 0; col < 3; col++) ...[
-                      if (col > 0) const SizedBox(width: kSpace4),
+                      if (col > 0) const SizedBox(width: 6),
                       Expanded(child: _cell(context, row * 3 + col)),
                     ],
                   ],
@@ -265,17 +266,15 @@ class _ShapePickerGrid extends StatelessWidget {
     final shape = kStepShapeOptions[index];
     final selected = shape == current;
     return InkWell(
-      borderRadius: BorderRadius.circular(kRadius12),
+      borderRadius: BorderRadius.circular(kRadiusControl),
       onTap: () => onSelected(shape),
       child: Container(
         decoration: BoxDecoration(
-          color: selected ? cs.primary.withAlpha(28) : null,
-          borderRadius: BorderRadius.circular(kRadius12),
+          color: selected ? appTint(cs.primary) : AppPalette.fill,
+          borderRadius: BorderRadius.circular(kRadiusControl),
           border: Border.all(
-            color: selected
-                ? cs.primary
-                : cs.outlineVariant.withAlpha(90),
-            width: selected ? 1.6 : 1,
+            color: selected ? cs.primary : AppPalette.hairline,
+            width: selected ? 1.2 : 1,
           ),
         ),
         child: Column(
@@ -283,16 +282,15 @@ class _ShapePickerGrid extends StatelessWidget {
           children: [
             StepShapeIcon(
               shape,
-              size: 26,
-              color: selected ? cs.primary : cs.onSurfaceVariant,
+              size: 24,
+              color: selected ? cs.primary : AppPalette.inkTertiary,
             ),
             const SizedBox(height: kSpace4),
             Text(
               shape.label,
-              style: TextStyle(
-                fontSize: 10.5,
+              style: AppTextStyles.label.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? cs.primary : cs.onSurfaceVariant,
+                color: selected ? cs.primary : AppPalette.inkSecondary,
               ),
             ),
           ],

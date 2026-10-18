@@ -28,6 +28,10 @@ class BaseParams {
 
   bool isParamActive(ParamType type) => modOrder.indexOf(type) < 2;
 
+  /// 最近一次修改的参数（界面只高亮这一个，避免多个主色边框）。
+  bool isParamLatest(ParamType type) =>
+      modOrder.isNotEmpty && modOrder.first == type;
+
   /// 赋值并提升该参数的 LIFO 优先级。
   void set(ParamType type, double v) {
     switch (type) {

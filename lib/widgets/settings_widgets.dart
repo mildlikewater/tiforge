@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../theme/app_constants.dart';
-import '../theme/app_experience.dart';
 
-/// 分段选择组件，点击某一段即选中该段。
+import '../theme/app_experience.dart';
+import '../theme/design_tokens.dart';
+
+/// 统一分段选择：浅色轨道，选中段为淡主色底 + 主色细边 + 主色文字。
 class SegmentedToggle<T> extends StatelessWidget {
   final T value;
   final List<T> options;
@@ -21,86 +22,64 @@ class SegmentedToggle<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final experience = AppExperience.of(context);
-    final n = options.length;
-    final selectedIndex = options.indexOf(value).clamp(0, n - 1);
 
     return Container(
-      height: 36,
-      decoration: surfaceBoxDecoration(
-        cs,
-        radius: kRadius14,
-        colorAlpha: 255,
-        borderAlpha: 128,
-        borderWidth: 1.5,
+      height: 44,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppPalette.fillStrong,
+        borderRadius: BorderRadius.circular(kRadiusControl),
+        border: Border.all(color: AppPalette.hairline),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segW = constraints.maxWidth / n;
-
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              AnimatedAlign(
-                duration: experience.motion(
-                  context,
-                  const Duration(milliseconds: 400),
-                ),
-                curve: Curves.elasticOut,
-                alignment: _alignmentForIndex(selectedIndex, n),
-                child: Container(
-                  width: segW,
-                  height: 36,
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (options[i] == value) return;
+                  experience.light();
+                  onChanged(options[i]);
+                },
+                child: AnimatedContainer(
+                  duration: experience.motion(
+                    context,
+                    const Duration(milliseconds: 150),
+                  ),
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
                   decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(kRadius14),
+                    color: options[i] == value
+                        ? appTint(cs.primary)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: options[i] == value
+                          ? cs.primary
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      labelFormatter(options[i]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: options[i] == value
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: options[i] == value
+                            ? cs.primary
+                            : AppPalette.inkSecondary,
+                      ),
+                    ),
                   ),
                 ),
               ),
-              Row(
-                children: List.generate(n, (i) {
-                  final selected = i == selectedIndex;
-                  return Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        experience.light();
-                        onChanged(options[i]);
-                      },
-                      child: SizedBox(
-                        height: double.infinity,
-                        child: Center(
-                          child: AnimatedDefaultTextStyle(
-                            duration: experience.motion(
-                              context,
-                              const Duration(milliseconds: 250),
-                            ),
-                            style: DefaultTextStyle.of(context).style.copyWith(
-                              fontSize: selected ? 15 : 13,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: selected
-                                  ? cs.onPrimary
-                                  : cs.onSurfaceVariant,
-                            ),
-                            child: Text(labelFormatter(options[i])),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          );
-        },
+            ),
+        ],
       ),
     );
-  }
-
-  Alignment _alignmentForIndex(int index, int total) {
-    if (total <= 1) return Alignment.center;
-    final x = -1.0 + (2.0 * index / (total - 1));
-    return Alignment(x, 0);
   }
 }

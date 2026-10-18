@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/billet_solver.dart';
 import '../models/forging_provider.dart';
 import '../models/sequence.dart';
 import '../theme/app_constants.dart';
+import '../theme/design_tokens.dart';
 import '../widgets/drag_number_field.dart';
 import '../widgets/settings_widgets.dart';
 import '../widgets/shape_picker.dart';
@@ -68,36 +70,37 @@ class _SolverPageState extends State<SolverPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
-    final cs = Theme.of(context).colorScheme;
     final solution = _solve(p);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('反算毛坯'), centerTitle: false),
+      appBar: AppBar(title: const Text('反算毛坯')),
       body: SafeArea(
         bottom: false,
         child: ListView(
           padding: EdgeInsets.fromLTRB(
-            kSpace16,
-            kSpace8,
-            kSpace16,
+            kPagePadding,
+            kSpace4,
+            kPagePadding,
             MediaQuery.viewPaddingOf(context).bottom + kFloatingNavClearance,
           ),
           children: [
             Text(
               '独立换算：由成品尺寸反推所需毛坯，不会修改计算页的参数与序列。',
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              style: AppTextStyles.caption.copyWith(
+                color: AppPalette.inkTertiary,
+              ),
             ),
-            const SizedBox(height: kSpace16),
+            const SizedBox(height: 20),
 
-            _sectionHeader('成品形状', cs),
-            _shapeSelector(cs),
-            const SizedBox(height: kSpace16),
+            _sectionHeader('成品形状'),
+            _shapeSelector(),
+            const SizedBox(height: 20),
 
-            _sectionHeader('成品尺寸 (mm)', cs),
+            _sectionHeader('成品尺寸 (mm)'),
             _dimensionRow(p),
-            const SizedBox(height: kSpace16),
+            const SizedBox(height: 20),
 
-            _sectionHeader('工艺损耗 (%)', cs),
+            _sectionHeader('工艺损耗 (%)'),
             Align(
               alignment: Alignment.centerLeft,
               child: SizedBox(
@@ -107,7 +110,7 @@ class _SolverPageState extends State<SolverPage> {
                   value: _lossPercent,
                   min: 0,
                   max: 50,
-                  unit: '',
+                  unit: '%',
                   step: 1,
                   decimals: 1,
                   onChanged: (v) {
@@ -117,22 +120,19 @@ class _SolverPageState extends State<SolverPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 20),
 
-            const Divider(height: kSpace32),
-
-            _sectionHeader('毛坯条件', cs),
+            _sectionHeader('毛坯条件'),
             SegmentedToggle<ShapeType>(
               value: _billetIsSquare ? ShapeType.square : ShapeType.round,
               options: const [ShapeType.square, ShapeType.round],
-              labelFormatter: (t) =>
-                  t == ShapeType.square ? '方坯' : '圆坯',
+              labelFormatter: (t) => t == ShapeType.square ? '方坯' : '圆坯',
               onChanged: (t) => setState(
                 () => _billetIsSquare = t == ShapeType.square,
               ),
             ),
-            const SizedBox(height: kSpace8),
+            const SizedBox(height: 10),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: DragNumberField(
@@ -152,7 +152,7 @@ class _SolverPageState extends State<SolverPage> {
                     },
                   ),
                 ),
-                const SizedBox(width: kSpace8),
+                const SizedBox(width: kRowGap),
                 Expanded(
                   child: DragNumberField(
                     label: '长度',
@@ -173,59 +173,54 @@ class _SolverPageState extends State<SolverPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 20),
 
-            const Divider(height: kSpace32),
-
-            _sectionHeader('反算结果', cs),
-            _result(cs, p, solution),
+            _sectionHeader('反算结果'),
+            _result(p, solution),
           ],
         ),
       ),
     );
   }
 
-  Widget _sectionHeader(String title, ColorScheme cs) {
+  Widget _sectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: kSpace8),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: cs.primary,
+        style: AppTextStyles.sectionTitle.copyWith(
+          color: AppPalette.inkTertiary,
         ),
       ),
     );
   }
 
-  Widget _shapeSelector(ColorScheme cs) {
+  Widget _shapeSelector() {
     return Row(
       children: [
         for (var i = 0; i < kStepShapeOptions.length; i++) ...[
           if (i > 0) const SizedBox(width: kSpace6),
-          Expanded(child: _shapeTile(cs, kStepShapeOptions[i])),
+          Expanded(child: _shapeTile(kStepShapeOptions[i])),
         ],
       ],
     );
   }
 
-  Widget _shapeTile(ColorScheme cs, StepShape shape) {
+  Widget _shapeTile(StepShape shape) {
+    final cs = Theme.of(context).colorScheme;
     final selected = shape == _shape;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _selectShape(shape),
-      child: Container(
-        height: 56,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: kTileHeight,
         decoration: BoxDecoration(
-          color: selected
-              ? cs.primary.withAlpha(28)
-              : cs.surfaceContainerHighest.withAlpha(90),
-          borderRadius: BorderRadius.circular(kRadius12),
+          color: selected ? appTint(cs.primary) : AppPalette.fill,
+          borderRadius: BorderRadius.circular(kRadiusControl),
           border: Border.all(
-            color: selected
-                ? cs.primary
-                : cs.outlineVariant.withAlpha(110),
-            width: selected ? 1.6 : 1,
+            color: selected ? cs.primary : AppPalette.hairline,
+            width: selected ? 1.2 : 1,
           ),
         ),
         child: Column(
@@ -234,15 +229,14 @@ class _SolverPageState extends State<SolverPage> {
             StepShapeIcon(
               shape,
               size: 22,
-              color: selected ? cs.primary : cs.onSurfaceVariant,
+              color: selected ? cs.primary : AppPalette.inkTertiary,
             ),
-            const SizedBox(height: kSpace2),
+            const SizedBox(height: 2),
             Text(
               shape.label,
-              style: TextStyle(
-                fontSize: 10,
+              style: AppTextStyles.label.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? cs.primary : cs.onSurfaceVariant,
+                color: selected ? cs.primary : AppPalette.inkSecondary,
               ),
             ),
           ],
@@ -262,9 +256,7 @@ class _SolverPageState extends State<SolverPage> {
             child: DragNumberField(
               label: labels[i],
               value: i < _values.length ? _values[i] : 0,
-              min: _shape == StepShape.ring && i == 0
-                  ? 0
-                  : kMinInputValue,
+              min: _shape == StepShape.ring && i == 0 ? 0 : kMinInputValue,
               max: kMaxInputValue,
               unit: 'mm',
               step: p.sliderStep.toDouble(),
@@ -281,59 +273,80 @@ class _SolverPageState extends State<SolverPage> {
     );
   }
 
-  Widget _result(
-    ColorScheme cs,
-    ForgingProvider p,
-    BilletSolution? solution,
-  ) {
+  Widget _result(ForgingProvider p, BilletSolution? solution) {
     if (solution == null) {
       return Container(
-        padding: const EdgeInsets.all(kSpace12),
-        decoration: surfaceBoxDecoration(cs, radius: kRadius14),
+        padding: const EdgeInsets.all(kCardPadding),
+        decoration: appCardDecoration(),
         child: Text(
           '请填写有效的成品尺寸与毛坯条件',
-          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          style: AppTextStyles.body.copyWith(
+            color: AppPalette.inkSecondary,
+          ),
         ),
       );
     }
     final shapeLabel = solution.isSquare ? '方坯' : '圆坯';
     final sideLabel = solution.isSquare ? '边长' : '直径';
     return Container(
-      padding: const EdgeInsets.all(kSpace12),
-      decoration: surfaceBoxDecoration(cs, radius: kRadius14),
+      padding: const EdgeInsets.all(kCardPadding),
+      decoration: appCardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             '所需毛坯重量',
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-          ),
-          Text(
-            p.formatDisplayWeight(solution.weightKg),
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: cs.primary,
+            style: AppTextStyles.label.copyWith(
+              color: AppPalette.inkTertiary,
             ),
           ),
-          const SizedBox(height: kSpace6),
+          const SizedBox(height: 2),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: p.formatDisplayWeight(solution.weightKg).split(' ').first,
+                  style: AppTextStyles.value(
+                    size: 26,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+                TextSpan(
+                  text: ' ${p.formatDisplayWeight(solution.weightKg).split(' ').skip(1).join(' ')}',
+                  style: AppTextStyles.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppPalette.inkTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
           Text(
-            '推荐毛坯：$shapeLabel $sideLabel '
+            '推荐毛坯 $shapeLabel $sideLabel '
             '${formatDimension(solution.sideOrDiameter, p.displayPrecision)}'
             ' × 长度 ${formatDimension(solution.length, p.displayPrecision)} mm',
-            style: TextStyle(fontSize: 12, color: cs.onSurface),
+            style: AppTextStyles.body.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(height: kSpace2),
+          const SizedBox(height: 4),
           Text(
             '毛坯体积 ${formatWeightText(solution.billetVolume)} mm³ · '
             '成品净重 ${p.formatDisplayWeight(solution.targetVolume * p.density * 1e-6)}',
-            style: TextStyle(fontSize: 10.5, color: cs.outline),
+            style: AppTextStyles.caption.copyWith(
+              color: AppPalette.inkTertiary,
+            ),
           ),
-          const SizedBox(height: kSpace2),
+          const SizedBox(height: 2),
           Text(
             '按当前牌号 ${p.alloyGradeName}（${p.density.toStringAsFixed(2)} g/cm³）'
             '与损耗 ${_lossPercent.toStringAsFixed(1)}% 计算',
-            style: TextStyle(fontSize: 10.5, color: cs.outline),
+            style: AppTextStyles.caption.copyWith(
+              color: AppPalette.inkTertiary,
+            ),
           ),
         ],
       ),

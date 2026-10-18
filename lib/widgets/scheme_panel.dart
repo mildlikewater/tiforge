@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/calculation_scheme.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
+import '../theme/design_tokens.dart';
+import 'app_text_field.dart';
 
 /// 计算方案侧边栏面板：从左侧滑出的纵向列表（由外层 AppShell 负责滑入/滑出与遮罩）。
 ///
 /// - 点击方案：载入并成为当前方案
 /// - 长按方案：就近弹出菜单（重命名 / 另存为（复制）/ 删除）
 /// - 底部：新建空白方案、把当前计算内容保存为新方案
-/// - 任何"完成"操作后通过 [onClose] 通知外层收起面板
+/// - 任何“完成”操作后通过 [onClose] 通知外层收起面板
 class SchemePanel extends StatelessWidget {
   const SchemePanel({super.key, required this.onClose});
 
@@ -19,113 +22,158 @@ class SchemePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
-    final cs = Theme.of(context).colorScheme;
     final schemes = p.schemes;
 
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(kSpace16, kSpace16, kSpace16, kSpace8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '计算方案',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: kSpace4),
-                Text(
-                  p.hasCurrentScheme
-                      ? '当前：${p.currentSchemeName}（编辑自动保存）'
-                      : '载入一个方案，或保存当前计算',
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: schemes.isEmpty
-                ? Center(
-                    child: Text(
-                      '暂无方案\n点底部保存图标，将当前计算保存为新方案',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: schemes.length,
-                    itemBuilder: (context, index) {
-                      final scheme = schemes[index];
-                      final isCurrent = scheme.name == p.currentSchemeName;
-                      // Builder 获取条目自身 context，用于就近弹出菜单
-                      return Builder(
-                        builder: (tileContext) => ListTile(
-                          dense: true,
-                          leading: Icon(
-                            isCurrent ? Icons.bookmark : Icons.bookmark_border,
-                            size: 20,
-                            color: isCurrent
-                                ? cs.primary
-                                : cs.onSurfaceVariant,
-                          ),
-                          title: Text(
-                            scheme.name,
-                            style: TextStyle(
-                              fontWeight: isCurrent
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: isCurrent ? cs.primary : null,
-                            ),
-                          ),
-                          subtitle: Text(
-                            _summary(scheme, p.displayPrecision),
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          onTap: () {
-                            p.loadScheme(scheme.name);
-                            onClose();
-                          },
-                          onLongPress: () =>
-                              _showActions(tileContext, p, scheme),
+    return Material(
+      color: AppPalette.page,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kPagePadding, kSpace8, 8, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '计算方案',
+                          style: AppTextStyles.pageTitle,
                         ),
-                      );
-                    },
+                        const SizedBox(height: 2),
+                        Text(
+                          p.hasCurrentScheme
+                              ? '当前：${p.currentSchemeName}（编辑自动保存）'
+                              : '载入一个方案，或保存当前计算',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppPalette.inkTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpace8),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: '新建空白方案',
-                  icon: const Icon(Icons.add),
-                  onPressed: () {
-                    p.createBlankScheme();
-                    onClose();
-                  },
-                ),
-                const SizedBox(width: kSpace4),
-                IconButton(
-                  tooltip: '保存当前内容为新方案',
-                  icon: const Icon(Icons.save_outlined),
-                  onPressed: () {
-                    p.saveCurrentAsNewScheme();
-                    onClose();
-                  },
-                ),
-                const Spacer(),
-                Text(
-                  '${schemes.length} 个方案',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              ],
+                  IconButton(
+                    tooltip: '收起',
+                    onPressed: onClose,
+                    icon: const Icon(
+                      Icons.close,
+                      size: 20,
+                      color: AppPalette.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: schemes.isEmpty
+                  ? Center(
+                      child: Text(
+                        '暂无方案\n点底部按钮，将当前计算保存为新方案',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.body.copyWith(
+                          color: AppPalette.inkTertiary,
+                          height: 1.5,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(
+                        kPagePadding,
+                        4,
+                        kPagePadding,
+                        12,
+                      ),
+                      itemCount: schemes.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final scheme = schemes[index];
+                        final isCurrent =
+                            scheme.name == p.currentSchemeName;
+                        // Builder 获取条目自身 context，用于就近弹出菜单
+                        return Builder(
+                          builder: (tileContext) => _SchemeCard(
+                            scheme: scheme,
+                            summary: _summary(scheme, p.displayPrecision),
+                            current: isCurrent,
+                            onTap: () {
+                              p.loadScheme(scheme.name);
+                              onClose();
+                            },
+                            onLongPress: () =>
+                                _showActions(tileContext, p, scheme),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: AppPalette.hairline),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                kPagePadding,
+                10,
+                kPagePadding,
+                10,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 42,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          p.createBlankScheme();
+                          onClose();
+                        },
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('新建空白'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppPalette.inkSecondary,
+                          side: const BorderSide(color: AppPalette.hairlineStrong),
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(kRadiusControl),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 42,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          p.saveCurrentAsNewScheme();
+                          onClose();
+                        },
+                        icon: const Icon(Icons.save_outlined, size: 18),
+                        label: const Text('保存当前'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(kRadiusControl),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -162,6 +210,7 @@ class SchemePanel extends StatelessWidget {
       items: const [
         PopupMenuItem(
           value: 'rename',
+          height: 44,
           child: _MenuItem(
             icon: Icons.drive_file_rename_outline,
             label: '重命名',
@@ -169,10 +218,12 @@ class SchemePanel extends StatelessWidget {
         ),
         PopupMenuItem(
           value: 'duplicate',
+          height: 44,
           child: _MenuItem(icon: Icons.copy_outlined, label: '另存为'),
         ),
         PopupMenuItem(
           value: 'delete',
+          height: 44,
           child: _MenuItem(icon: Icons.delete_outline, label: '删除'),
         ),
       ],
@@ -195,6 +246,7 @@ class SchemePanel extends StatelessWidget {
   ) {
     return showDialog<void>(
       context: context,
+      barrierColor: AppPalette.ink.withValues(alpha: .28),
       builder: (_) => _RenameSchemeDialog(
         initialName: scheme.name,
         onConfirm: (name) => p.renameScheme(scheme.name, name),
@@ -209,6 +261,7 @@ class SchemePanel extends StatelessWidget {
   ) {
     return showDialog<void>(
       context: context,
+      barrierColor: AppPalette.ink.withValues(alpha: .28),
       builder: (dialogContext) => AlertDialog(
         title: const Text('删除方案'),
         content: Text('确定删除方案"${scheme.name}"吗？此操作不可恢复。'),
@@ -225,6 +278,111 @@ class SchemePanel extends StatelessWidget {
             child: const Text('删除'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SchemeCard extends StatelessWidget {
+  final CalculationScheme scheme;
+  final String summary;
+  final bool current;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _SchemeCard({
+    required this.scheme,
+    required this.summary,
+    required this.current,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(kRadiusControl),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: kCardPadding,
+            vertical: 10,
+          ),
+          decoration: BoxDecoration(
+            color: current ? appTint(cs.primary, .06) : AppPalette.surface,
+            borderRadius: BorderRadius.circular(kRadiusControl),
+            border: Border.all(
+              color: current ? cs.primary : AppPalette.hairline,
+              width: current ? 1.2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                current ? Icons.bookmark : Icons.bookmark_border,
+                size: 18,
+                color: current ? cs.primary : AppPalette.inkTertiary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            scheme.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: current ? cs.primary : AppPalette.ink,
+                            ),
+                          ),
+                        ),
+                        if (current)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: appTint(cs.primary),
+                              borderRadius:
+                                  BorderRadius.circular(kRadiusChip),
+                            ),
+                            child: Text(
+                              '当前',
+                              style: AppTextStyles.label.copyWith(
+                                fontSize: 9,
+                                color: cs.primary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppPalette.inkTertiary,
+                        fontFeatures: AppTextStyles.tabular,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -259,13 +417,10 @@ class _RenameSchemeDialogState extends State<_RenameSchemeDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('重命名方案'),
-      content: TextField(
+      content: AppTextField(
+        label: '方案名称',
         controller: _ctrl,
         autofocus: true,
-        decoration: const InputDecoration(
-          labelText: '方案名称',
-          border: OutlineInputBorder(),
-        ),
       ),
       actions: [
         TextButton(
@@ -297,9 +452,9 @@ class _MenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: kSpace12),
-        Text(label),
+        Icon(icon, size: 18, color: AppPalette.inkSecondary),
+        const SizedBox(width: 12),
+        Text(label, style: AppTextStyles.body),
       ],
     );
   }
