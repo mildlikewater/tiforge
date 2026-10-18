@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_info.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_experience.dart';
 import '../widgets/settings_widgets.dart';
 import 'grade_page.dart';
 
@@ -109,6 +109,35 @@ class _SettingsPageState extends State<SettingsPage> {
               _ThemeColorPicker(
                 selected: p.themeColorName,
                 onChanged: (name) => p.setThemeColor(name),
+              ),
+
+              const Divider(height: kSpace32),
+
+              // Section: Motion & Haptics
+              _sectionHeader('动效与反馈', cs),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: p.animationsEnabled,
+                onChanged: (v) => p.setAnimationsEnabled(v),
+                secondary: const Icon(Icons.animation, size: 20),
+                title: const Text('界面动画', style: TextStyle(fontSize: 14)),
+                subtitle: const Text(
+                  '关闭后页面切换、面板与选择动画立即完成',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: p.hapticsEnabled,
+                onChanged: (v) => p.setHapticsEnabled(v),
+                secondary: const Icon(Icons.vibration, size: 20),
+                title: const Text('触觉反馈', style: TextStyle(fontSize: 14)),
+                subtitle: const Text(
+                  '按键、切换与拖动时的震动',
+                  style: TextStyle(fontSize: 11),
+                ),
               ),
 
               const Divider(height: kSpace32),
@@ -318,7 +347,7 @@ class _ThemeColorPicker extends StatelessWidget {
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {
-                HapticFeedback.lightImpact();
+                AppExperience.of(context).light();
                 onChanged(o.name);
               },
               child: Column(

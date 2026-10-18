@@ -647,6 +647,23 @@ void main() {
     });
   });
 
+  group('动效与反馈设置', () {
+    test('默认开启，可切换并持久化', () async {
+      final p = ForgingProvider();
+      expect(p.animationsEnabled, isTrue);
+      expect(p.hapticsEnabled, isTrue);
+
+      p.setAnimationsEnabled(false);
+      p.setHapticsEnabled(false);
+      expect(p.animationsEnabled, isFalse);
+      expect(p.hapticsEnabled, isFalse);
+
+      await p.loadSettings();
+      expect(p.animationsEnabled, isFalse);
+      expect(p.hapticsEnabled, isFalse);
+    });
+  });
+
   group('持久化', () {
     test('设置、输入与计算卡片在重新加载后恢复', () async {
       SharedPreferences.setMockInitialValues({

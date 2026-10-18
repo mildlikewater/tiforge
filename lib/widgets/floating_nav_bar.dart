@@ -1,6 +1,6 @@
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../theme/app_experience.dart';
 
 /// 胶囊导航项。
 class FloatingNavItem {
@@ -45,6 +45,7 @@ class FloatingNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final experience = AppExperience.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final capsuleWidth = MediaQuery.sizeOf(context).width * capsuleWidthRatio;
     final itemWidth = capsuleWidth / items.length;
@@ -89,7 +90,10 @@ class FloatingNavBar extends StatelessWidget {
                     children: [
                       // 滑动指示器：与外圈统一内缩（同心弧），随选中项左右滑动
                       AnimatedAlign(
-                        duration: const Duration(milliseconds: 350),
+                        duration: experience.motion(
+                          context,
+                          const Duration(milliseconds: 350),
+                        ),
                         curve: Curves.easeOutCubic,
                         alignment: _alignmentForIndex(
                           selectedIndex,
@@ -138,7 +142,7 @@ class FloatingNavBar extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        HapticFeedback.selectionClick();
+        AppExperience.of(context).select();
         onSelected(index);
       },
       child: SizedBox(

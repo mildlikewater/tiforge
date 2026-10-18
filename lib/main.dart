@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'models/forging_provider.dart';
 import 'pages/calculator_page.dart';
 import 'pages/settings_page.dart';
+import 'theme/app_experience.dart';
 import 'widgets/floating_nav_bar.dart';
 import 'widgets/scheme_panel.dart';
 
@@ -35,17 +36,23 @@ class _AppView extends StatelessWidget {
       brightness: brightness,
     );
 
-    return MaterialApp(
-      title: 'TiForge',
-      debugShowCheckedModeBanner: false,
-      theme: themeFor(Brightness.light),
-      darkTheme: themeFor(Brightness.dark),
-      themeMode: switch (p.themeModeSetting) {
-        ThemeModeSetting.light => ThemeMode.light,
-        ThemeModeSetting.dark => ThemeMode.dark,
-        ThemeModeSetting.system => ThemeMode.system,
-      },
-      home: const AppShell(),
+    return AppExperienceScope(
+      experience: AppExperience(
+        motionEnabled: p.animationsEnabled,
+        hapticsEnabled: p.hapticsEnabled,
+      ),
+      child: MaterialApp(
+        title: 'TiForge',
+        debugShowCheckedModeBanner: false,
+        theme: themeFor(Brightness.light),
+        darkTheme: themeFor(Brightness.dark),
+        themeMode: switch (p.themeModeSetting) {
+          ThemeModeSetting.light => ThemeMode.light,
+          ThemeModeSetting.dark => ThemeMode.dark,
+          ThemeModeSetting.system => ThemeMode.system,
+        },
+        home: const AppShell(),
+      ),
     );
   }
 }
@@ -62,9 +69,6 @@ class _AppShellState extends State<AppShell> {
   int _previousIndex = 0;
   bool _schemesOpen = false;
 
-  /// 方案侧边栏动画时长（与胶囊淡出淡入一致）。
-  static const Duration _panelDuration = Duration(milliseconds: 250);
-
   void _openSchemes() => setState(() => _schemesOpen = true);
 
   void _closeSchemes() => setState(() => _schemesOpen = false);
@@ -73,6 +77,15 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final goingRight = _currentIndex > _previousIndex;
     final cs = Theme.of(context).colorScheme;
+    final experience = AppExperience.of(context);
+    final panelDuration = experience.motion(
+      context,
+      const Duration(milliseconds: 250),
+    );
+    final pageDuration = experience.motion(
+      context,
+      const Duration(milliseconds: 400),
+    );
 
     return PopScope(
       // 侧边栏打开时拦截系统返回键，优先收起侧边栏
@@ -86,7 +99,7 @@ class _AppShellState extends State<AppShell> {
         body: Stack(
           children: [
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 400),
+              duration: pageDuration,
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
@@ -125,7 +138,7 @@ class _AppShellState extends State<AppShell> {
                         onTap: _closeSchemes,
                         child: AnimatedOpacity(
                           opacity: _schemesOpen ? 1 : 0,
-                          duration: _panelDuration,
+                          duration: panelDuration,
                           child: ColoredBox(
                             color: Colors.black.withValues(alpha: 0.35),
                           ),
@@ -138,7 +151,7 @@ class _AppShellState extends State<AppShell> {
                         offset: _schemesOpen
                             ? Offset.zero
                             : const Offset(-1, 0),
-                        duration: _panelDuration,
+                        duration: panelDuration,
                         curve: Curves.easeOutCubic,
                         child: Material(
                           elevation: 20,
@@ -162,7 +175,7 @@ class _AppShellState extends State<AppShell> {
           ignoring: _schemesOpen,
           child: AnimatedOpacity(
             opacity: _schemesOpen ? 0 : 1,
-            duration: _panelDuration,
+            duration: panelDuration,
             curve: Curves.easeInOut,
             child: FloatingNavBar(
               items: const [

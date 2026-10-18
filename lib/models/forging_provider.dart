@@ -141,6 +141,8 @@ class ForgingProvider extends ChangeNotifier {
   List<AlloyGrade> get alloyGrades => List.unmodifiable(settings.alloyGrades);
   WeightUnit get weightUnit => settings.weightUnit;
   String get weightUnitLabel => settings.weightUnitLabel;
+  bool get animationsEnabled => settings.animationsEnabled;
+  bool get hapticsEnabled => settings.hapticsEnabled;
   bool get settingsLoaded => settings.loaded;
 
   // === Computed ===
@@ -183,7 +185,9 @@ class ForgingProvider extends ChangeNotifier {
       ..alloyGrades = List.of(data.alloyGrades)
       ..alloyGradeName = data.alloyGradeName
       ..density = data.density
-      ..weightUnit = data.weightUnit;
+      ..weightUnit = data.weightUnit
+      ..animationsEnabled = data.animationsEnabled
+      ..hapticsEnabled = data.hapticsEnabled;
 
     base.recalculatePassive(settings.density);
     seq.replaceAll(base.volume > 0 ? data.seqSteps : const []);
@@ -239,6 +243,22 @@ class ForgingProvider extends ChangeNotifier {
 
   void toggleWeightUnit() {
     settings.toggleWeightUnit();
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// 界面动画开关（纯展示设置，不入撤销栈）。
+  void setAnimationsEnabled(bool v) {
+    if (settings.animationsEnabled == v) return;
+    settings.animationsEnabled = v;
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// 触觉反馈开关（纯展示设置，不入撤销栈）。
+  void setHapticsEnabled(bool v) {
+    if (settings.hapticsEnabled == v) return;
+    settings.hapticsEnabled = v;
     storage.saveSettings(settings);
     notifyListeners();
   }

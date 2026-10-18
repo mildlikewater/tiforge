@@ -416,11 +416,19 @@ void main() {
     // 设置页切换为：锻造惯例 + 边长
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('锻造惯例'));
+    await tester.dragUntilVisible(
+      find.text('锻造惯例'),
+      find.byType(ListView),
+      const Offset(0, -150),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('锻造惯例'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('边长'));
+    await tester.dragUntilVisible(
+      find.text('边长'),
+      find.byType(ListView),
+      const Offset(0, -150),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('边长'));
     await tester.pumpAndSettle();
@@ -1023,5 +1031,76 @@ void main() {
     final p = ctx.read<ForgingProvider>();
     expect(p.themeModeSetting, ThemeModeSetting.light);
     expect(p.themeColorName, '红色');
+  });
+
+  testWidgets('animation switch zeroes page transition duration', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      const Duration(milliseconds: 400),
+    );
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('界面动画'),
+      find.byType(ListView),
+      const Offset(0, -150),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('界面动画'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      Duration.zero,
+    );
+  });
+
+  testWidgets('haptics switch suppresses keypad vibration', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'hapticsEnabled': false});
+    final haptics = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call);
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    final sideField = _cardSideField();
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+
+    haptics.clear();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.text('7'),
+      ),
+    );
+    await tester.pump();
+
+    expect(haptics, isEmpty);
   });
 }

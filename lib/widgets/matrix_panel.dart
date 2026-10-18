@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../theme/app_experience.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
@@ -28,7 +28,7 @@ class MatrixPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: _buildShapeToggle(p, cs)),
+              Expanded(child: _buildShapeToggle(context, p, cs)),
               const SizedBox(width: kSpace10),
               Expanded(
                 child: _buildParamCell(
@@ -49,7 +49,7 @@ class MatrixPanel extends StatelessWidget {
                   label: '重量',
                   value: p.displayWeightForUnit(),
                   active: p.isParamActive(ParamType.weight),
-                  suffix: _weightUnitChip(p, cs),
+                  suffix: _weightUnitChip(context, p, cs),
                   formatValue: formatWeightText,
                   onChanged: (v) => p.setWeight(p.weightInputToKg(v)),
                   cs: cs,
@@ -113,13 +113,13 @@ class MatrixPanel extends StatelessWidget {
     );
   }
 
-  Widget _weightUnitChip(ForgingProvider p, ColorScheme cs) {
+  Widget _weightUnitChip(BuildContext context, ForgingProvider p, ColorScheme cs) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       // 吞掉单击，避免点到单位时误开输入键盘
       onTap: () {},
       onLongPress: () {
-        HapticFeedback.mediumImpact();
+        AppExperience.of(context).medium();
         FocusManager.instance.primaryFocus?.unfocus();
         p.toggleWeightUnit();
       },
@@ -148,13 +148,13 @@ class MatrixPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildShapeToggle(ForgingProvider p, ColorScheme cs) {
+  Widget _buildShapeToggle(BuildContext context, ForgingProvider p, ColorScheme cs) {
     final isSq = p.isSquare;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        HapticFeedback.lightImpact();
+        AppExperience.of(context).light();
         FocusManager.instance.primaryFocus?.unfocus();
         p.setShapeType(isSq ? ShapeType.round : ShapeType.square);
       },
@@ -172,7 +172,10 @@ class MatrixPanel extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 AnimatedAlign(
-                  duration: const Duration(milliseconds: 400),
+                  duration: AppExperience.of(context).motion(
+                    context,
+                    const Duration(milliseconds: 400),
+                  ),
                   curve: Curves.elasticOut,
                   alignment: isSq
                       ? Alignment.centerLeft

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../theme/app_experience.dart';
 import '../theme/app_constants.dart';
 import 'number_keypad.dart';
 
@@ -121,7 +121,10 @@ class _DragNumberFieldState extends State<DragNumberField> {
                   ),
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: AppExperience.of(context).motion(
+              context,
+              const Duration(milliseconds: 150),
+            ),
             padding: EdgeInsets.symmetric(
               horizontal: widget.compact ? 6 : kSpace10,
               vertical: kSpace8,
@@ -323,7 +326,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   void _clearEdit() {
-    HapticFeedback.selectionClick();
+    AppExperience.of(context).select();
     _editCtrl.text = '';
     _editCtrl.selection = const TextSelection.collapsed(offset: 0);
   }
@@ -372,7 +375,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
   // ==================== Long-press drag ====================
 
   void _onStart(LongPressStartDetails details) {
-    HapticFeedback.mediumImpact();
+    AppExperience.of(context).medium();
     setState(() {
       _armed = true;
       _startDy = details.globalPosition.dy;
@@ -399,7 +402,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
 
     if ((target - _lastSent).abs() >= widget.step - 1e-9) {
       _lastSent = target;
-      HapticFeedback.selectionClick();
+      AppExperience.of(context).select();
       widget.onChanged(target);
     }
   }

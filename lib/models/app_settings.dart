@@ -15,6 +15,12 @@ class AppSettings {
   List<AlloyGrade> alloyGrades = List.of(kDefaultAlloyGrades);
   WeightUnit weightUnit = WeightUnit.kg;
 
+  /// 界面动画开关（纯展示设置，不进入计算方案与撤销栈）。
+  bool animationsEnabled = true;
+
+  /// 触觉反馈开关（纯展示设置）。
+  bool hapticsEnabled = true;
+
   /// 设置是否已从持久化存储加载完成。
   bool loaded = false;
 

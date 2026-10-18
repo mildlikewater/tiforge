@@ -24,6 +24,8 @@ class StoredData {
     required this.themeColorName,
     required this.alloyGrades,
     required this.weightUnit,
+    required this.animationsEnabled,
+    required this.hapticsEnabled,
     required this.seqSteps,
     required this.schemes,
   });
@@ -43,6 +45,8 @@ class StoredData {
   final String themeColorName;
   final List<AlloyGrade> alloyGrades;
   final WeightUnit weightUnit;
+  final bool animationsEnabled;
+  final bool hapticsEnabled;
 
   /// 序列卡片快照（形状 + 尺寸），已过滤非法项。
   final List<StepSnapshot> seqSteps;
@@ -140,6 +144,8 @@ class SettingsStorage {
       weightUnit:
           WeightUnit.values.asNameMap()[prefs.getString('weightUnit')] ??
           WeightUnit.kg,
+      animationsEnabled: prefs.getBool('animationsEnabled') ?? true,
+      hapticsEnabled: prefs.getBool('hapticsEnabled') ?? true,
       seqSteps: _parseSeqSteps(prefs, volume),
       schemes: _parseSchemes(prefs),
     );
@@ -244,6 +250,8 @@ class SettingsStorage {
     _save('themeMode', s.themeMode.name);
     _save('themeColor', s.themeColorName);
     _save('weightUnit', s.weightUnit.name);
+    _save('animationsEnabled', s.animationsEnabled);
+    _save('hapticsEnabled', s.hapticsEnabled);
     _save('alloyGrades', [
       for (final g in s.alloyGrades) '${g.name}|${g.density}',
     ]);
