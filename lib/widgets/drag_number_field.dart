@@ -291,7 +291,11 @@ class _DragNumberFieldState extends State<DragNumberField> {
             top: top,
             width: keypadW,
             height: keypadH,
-            child: NumberKeypad(onDigit: _insertDigit, onConfirm: _commitEdit),
+            child: NumberKeypad(
+              onDigit: _insertDigit,
+              onBackspace: _deleteChar,
+              onConfirm: _commitEdit,
+            ),
           ),
         ],
       ),
@@ -322,6 +326,23 @@ class _DragNumberFieldState extends State<DragNumberField> {
     HapticFeedback.selectionClick();
     _editCtrl.text = '';
     _editCtrl.selection = const TextSelection.collapsed(offset: 0);
+  }
+
+  /// 退格：有选区时删除选区，否则删除光标前一个字符。
+  void _deleteChar() {
+    final text = _editCtrl.text;
+    if (text.isEmpty) return;
+    final sel = _editCtrl.selection;
+    if (sel.isValid && sel.start != sel.end) {
+      final start = sel.start;
+      _editCtrl.text = text.replaceRange(start, sel.end, '');
+      _editCtrl.selection = TextSelection.collapsed(offset: start);
+      return;
+    }
+    final offset = sel.isValid ? sel.start : text.length;
+    if (offset <= 0) return;
+    _editCtrl.text = text.replaceRange(offset - 1, offset, '');
+    _editCtrl.selection = TextSelection.collapsed(offset: offset - 1);
   }
 
   void _commitEdit() {

@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// 本软件自带数字小键盘：3 列 4 排，仅包含 0-9 和绿色的对号。
-/// 按计算器习惯排列（数字从下往上增大），对号位于右下角占 2 列 1 排。
+/// 本软件自带数字小键盘：3 列 4 排，包含 0-9、红色退格与绿色对号。
+/// 按计算器习惯排列（数字从下往上增大），底部一行为 0 / 退格 / 对号三格等宽。
 class NumberKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
+  final VoidCallback onBackspace;
   final VoidCallback onConfirm;
 
   const NumberKeypad({
     super.key,
     required this.onDigit,
+    required this.onBackspace,
     required this.onConfirm,
   });
 
@@ -35,24 +37,20 @@ class NumberKeypad extends StatelessWidget {
                   Expanded(child: _digitButton(cs, '0')),
                   const SizedBox(width: 6),
                   Expanded(
-                    flex: 2,
-                    child: Material(
+                    child: _actionButton(
+                      color: Colors.red.shade600,
+                      icon: Icons.backspace_outlined,
+                      iconSize: 24,
+                      onTap: onBackspace,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _actionButton(
                       color: Colors.green.shade600,
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          onConfirm();
-                        },
-                        child: const Center(
-                          child: Icon(
-                            Icons.check_rounded,
-                            color: Colors.white,
-                            size: 30,
-                          ),
-                        ),
-                      ),
+                      icon: Icons.check_rounded,
+                      iconSize: 30,
+                      onTap: onConfirm,
                     ),
                   ),
                 ],
@@ -99,6 +97,29 @@ class NumberKeypad extends StatelessWidget {
               color: cs.onSurface,
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// 底部动作格（退格 / 对号）：与数字格同尺寸，纯色底 + 白色图标。
+  Widget _actionButton({
+    required Color color,
+    required IconData icon,
+    required double iconSize,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Center(
+          child: Icon(icon, color: Colors.white, size: iconSize),
         ),
       ),
     );

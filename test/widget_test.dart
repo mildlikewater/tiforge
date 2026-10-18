@@ -18,13 +18,27 @@ Finder _matrixLengthField() => find.widgetWithText(DragNumberField, '长度 mm')
 
 Finder _cardSideField() => find.widgetWithText(DragNumberField, '边长').first;
 
-Future<void> _typeOnKeypad(WidgetTester tester, String digits) async {
+Future<void> _tapKeypadDigits(WidgetTester tester, String digits) async {
   for (final d in digits.split('')) {
     await tester.tap(
       find.descendant(of: find.byType(NumberKeypad), matching: find.text(d)),
     );
     await tester.pump();
   }
+}
+
+Future<void> _tapKeypadBackspace(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NumberKeypad),
+      matching: find.byIcon(Icons.backspace_outlined),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> _typeOnKeypad(WidgetTester tester, String digits) async {
+  await _tapKeypadDigits(tester, digits);
   await tester.tap(
     find.descendant(
       of: find.byType(NumberKeypad),
@@ -696,13 +710,22 @@ void main() {
       findsOneWidget,
     );
 
-    // 计算器布局：数字从下往上增大；0 占 1 列、对号占 2 列
+    // 计算器布局：数字从下往上增大；底部一行为 0 / 退格 / 对号三格等宽
     final keypadRect = tester.getRect(find.byType(NumberKeypad));
     final zeroBtn = find
         .ancestor(
           of: find.descendant(
             of: find.byType(NumberKeypad),
             matching: find.text('0'),
+          ),
+          matching: find.byType(Material),
+        )
+        .first;
+    final backspaceBtn = find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(NumberKeypad),
+            matching: find.byIcon(Icons.backspace_outlined),
           ),
           matching: find.byType(Material),
         )
@@ -717,9 +740,16 @@ void main() {
         )
         .first;
     final zeroRect = tester.getRect(zeroBtn);
+    final backspaceRect = tester.getRect(backspaceBtn);
     final checkRect = tester.getRect(checkBtn);
-    expect(zeroRect.width, closeTo((keypadRect.width - 22) / 3, 3));
-    expect(checkRect.width, closeTo((keypadRect.width - 22) * 2 / 3, 3));
+    // 内边距 8×2 + 两个 6 的间隔，剩余宽度三等分
+    final cellWidth = (keypadRect.width - 28) / 3;
+    expect(zeroRect.width, closeTo(cellWidth, 3));
+    expect(backspaceRect.width, closeTo(cellWidth, 3));
+    expect(checkRect.width, closeTo(cellWidth, 3));
+    expect(backspaceRect.height, closeTo(zeroRect.height, 1));
+    expect(checkRect.height, closeTo(zeroRect.height, 1));
+    expect(backspaceRect.right, lessThanOrEqualTo(checkRect.left));
 
     // 输入 7、0、0 -> 替换全选内容为 700
     await _typeOnKeypad(tester, '700');
@@ -729,6 +759,64 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(NumberKeypad), findsNothing);
+  });
+
+  testWidgets('keypad backspace deletes digits', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    final sideField = _cardSideField();
+    await tester.ensureVisible(sideField);
+    await tester.pumpAndSettle();
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+
+    // 打开时全部选中：退格清空
+    await _tapKeypadBackspace(tester);
+    expect(
+      find.descendant(
+        of: sideField,
+        matching: find.widgetWithText(TextField, ''),
+      ),
+      findsOneWidget,
+    );
+
+    // 空文本再退格不报错，保持为空
+    await _tapKeypadBackspace(tester);
+    expect(
+      find.descendant(
+        of: sideField,
+        matching: find.widgetWithText(TextField, ''),
+      ),
+      findsOneWidget,
+    );
+
+    // 输入 750 后退格一次 → 75，确认后写入卡片
+    await _tapKeypadDigits(tester, '750');
+    await _tapKeypadBackspace(tester);
+    expect(
+      find.descendant(
+        of: sideField,
+        matching: find.widgetWithText(TextField, '75'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NumberKeypad),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NumberKeypad), findsNothing);
+    expect(
+      find.descendant(of: _cardSideField(), matching: find.text('75')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('tapping outside the keypad dismisses it', (
