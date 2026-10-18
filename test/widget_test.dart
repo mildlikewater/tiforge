@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:tiforge/models/forging_provider.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
 import 'package:tiforge/widgets/floating_nav_bar.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
+import 'package:tiforge/widgets/shape_picker.dart';
 
 Finder _matrixSideField() => find.widgetWithText(DragNumberField, '边长 mm');
 
@@ -112,7 +115,7 @@ void main() {
     expect(find.text('毛坯：边长 500 mm　长度 800 mm'), findsOneWidget);
   });
 
-  testWidgets('card shape toggle switches side label', (
+  testWidgets('card shape picker switches to circle', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -123,14 +126,188 @@ void main() {
 
     expect(find.text('边长'), findsOneWidget);
 
-    final cardCircle = find.byIcon(Icons.circle_outlined).last;
-    await tester.ensureVisible(cardCircle);
+    final shapeButton = find.byType(StepShapeButton);
+    await tester.ensureVisible(shapeButton);
     await tester.pumpAndSettle();
-    await tester.tap(cardCircle);
+    await tester.tap(shapeButton);
     await tester.pumpAndSettle();
 
+    // 2 行 3 列：5 种形状 + 右下角预留空白
+    expect(find.text('方坯'), findsOneWidget);
+    expect(find.text('圆坯'), findsOneWidget);
+    expect(find.text('板坯'), findsOneWidget);
+    expect(find.text('环/管'), findsOneWidget);
+    expect(find.text('台阶'), findsOneWidget);
+
+    await tester.tap(find.text('圆坯'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('方坯'), findsNothing);
     expect(find.text('直径'), findsWidgets);
     expect(find.text('边长'), findsNothing);
+  });
+
+  testWidgets('plate card shows 3 params and no deformation info', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    final shapeButton = find.byType(StepShapeButton);
+    await tester.ensureVisible(shapeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(shapeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('板坯'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('长'), findsOneWidget);
+    expect(find.text('宽'), findsOneWidget);
+    expect(find.text('高'), findsOneWidget);
+    expect(find.textContaining('变形'), findsNothing);
+    expect(find.textContaining('高径比'), findsNothing);
+    expect(find.text('镦'), findsNothing);
+    expect(find.text('拔'), findsNothing);
+  });
+
+  testWidgets('stepped card shows 4 params', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    final shapeButton = find.byType(StepShapeButton);
+    await tester.ensureVisible(shapeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(shapeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('台阶'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('直径1'), findsOneWidget);
+    expect(find.text('长度1'), findsOneWidget);
+    expect(find.text('直径2'), findsOneWidget);
+    expect(find.text('长度2'), findsOneWidget);
+    expect(find.textContaining('变形'), findsNothing);
+  });
+
+  testWidgets('square card after a finished shape shows "-" deformation', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester); // 600 × 1000
+    await _addCard(tester);
+
+    // 第一张卡改为板坯
+    await tester.tap(find.byType(StepShapeButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('板坯'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('变形'), findsNothing);
+
+    // 再新增一张（复制板坯）并改回方坯
+    await _addCard(tester);
+    await tester.tap(find.byType(StepShapeButton).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('方坯'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('变形 -'), findsOneWidget);
+    expect(find.text('高径比 1.48'), findsOneWidget);
+    expect(find.text('-'), findsOneWidget); // 镦/拔占位
+  });
+
+  testWidgets('narrow screen renders stepped card without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {
+          's': 'stepped',
+          'v': [677.03, 500.0, 677.03, 500.0],
+          'o': [0, 1, 2, 3],
+        },
+        {
+          's': 'plate',
+          'v': [1000.0, 848.53, 424.26],
+          'o': [0, 1, 2],
+        },
+        {
+          's': 'ring',
+          'v': [846.3, 507.8, 1000.0],
+          'o': [0, 1, 2],
+        },
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('直径1'), findsOneWidget);
+    expect(find.text('长'), findsOneWidget);
+    expect(find.text('外径'), findsOneWidget);
+  });
+
+  testWidgets('tapping outside the shape picker dismisses it', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+
+    await tester.tap(find.byType(StepShapeButton));
+    await tester.pumpAndSettle();
+    expect(find.text('板坯'), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('板坯'), findsNothing);
+  });
+
+  testWidgets('shape picker flips above when there is no room below', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await _enterBase(tester);
+    await _addCard(tester);
+    await _addCard(tester);
+
+    final shapeButton = find.byType(StepShapeButton).last;
+    await tester.ensureVisible(shapeButton);
+    await tester.pumpAndSettle();
+    final anchor = tester.getRect(shapeButton);
+    await tester.tap(shapeButton);
+    await tester.pumpAndSettle();
+
+    final popup = tester.getRect(
+      find.ancestor(of: find.text('方坯'), matching: find.byType(Material)).first,
+    );
+    expect(popup.bottom, lessThanOrEqualTo(anchor.top));
+    expect(popup.top, greaterThanOrEqualTo(0));
+    expect(popup.right, lessThanOrEqualTo(420));
   });
 
   testWidgets('editing card side via keypad updates label and K', (

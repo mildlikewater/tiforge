@@ -63,9 +63,10 @@ class ForgingProvider extends ChangeNotifier {
   ///
   /// [key] 标识修改来源：同一来源的连续修改（如长按拖动）在窗口内
   /// 合并为一个撤销步骤，不同来源的快速操作各自成步。
-  void _pushUndo(String key) {
+  /// [before] 为修改前的状态；未传入时即时捕获。
+  void _pushUndo(String key, [_StateSnapshot? before]) {
     final now = DateTime.now();
-    final snapshot = _capture();
+    final snapshot = before ?? _capture();
     if (_undoStack.isNotEmpty &&
         key == _lastMutationKey &&
         now.difference(_lastEdit) <= _coalesceWindow) {
@@ -88,7 +89,7 @@ class ForgingProvider extends ChangeNotifier {
     density: settings.density,
     gradeName: settings.alloyGradeName,
     alloyGrades: List.of(settings.alloyGrades),
-    steps: [for (final s in seq.steps) (s.isSquare, s.area)],
+    steps: seq.snapshot(),
     currentSchemeName: _currentSchemeName,
   );
 
@@ -124,7 +125,7 @@ class ForgingProvider extends ChangeNotifier {
   ShapeType get shapeType => base.shapeType;
   bool get isSquare => base.isSquare;
   List<ParamType> get modOrder => List.unmodifiable(base.modOrder);
-  List<ForgingSequenceStep> get sequenceSteps => seq.steps;
+  List<SequenceStep> get sequenceSteps => seq.steps;
   int get sequenceStepCount => seq.count;
 
   int get sliderStep => settings.sliderStep;
@@ -255,9 +256,10 @@ class ForgingProvider extends ChangeNotifier {
     if (v < 0) return;
     _mutateCalc('base:${type.name}', () {
       final oldArea = base.baseArea;
+      final oldVolume = base.volume;
       base.set(type, v);
       base.recalculatePassive(settings.density);
-      seq.syncToBase(oldArea);
+      seq.syncToBase(oldBaseArea: oldArea, oldVolume: oldVolume);
     });
   }
 
@@ -265,9 +267,10 @@ class ForgingProvider extends ChangeNotifier {
     if (base.shapeType == type) return;
     _mutateCalc('base:shape', () {
       final oldArea = base.baseArea;
+      final oldVolume = base.volume;
       base.shapeType = type;
       base.recalculatePassive(settings.density);
-      seq.syncToBase(oldArea);
+      seq.syncToBase(oldBaseArea: oldArea, oldVolume: oldVolume);
     });
   }
 
@@ -277,9 +280,10 @@ class ForgingProvider extends ChangeNotifier {
     if (v <= 0) return;
     _mutateCalc('density', () {
       final oldArea = base.baseArea;
+      final oldVolume = base.volume;
       settings.applyDensity('自定义', v);
       base.recalculatePassive(settings.density);
-      seq.syncToBase(oldArea);
+      seq.syncToBase(oldBaseArea: oldArea, oldVolume: oldVolume);
     });
   }
 
@@ -287,9 +291,10 @@ class ForgingProvider extends ChangeNotifier {
     if (settings.alloyGradeName == grade.name) return;
     _mutateCalc('density', () {
       final oldArea = base.baseArea;
+      final oldVolume = base.volume;
       settings.applyDensity(grade.name, grade.density);
       base.recalculatePassive(settings.density);
-      seq.syncToBase(oldArea);
+      seq.syncToBase(oldBaseArea: oldArea, oldVolume: oldVolume);
     });
   }
 
@@ -300,10 +305,11 @@ class ForgingProvider extends ChangeNotifier {
   void updateAlloyGrade(String oldName, String newName, double density) {
     _mutateCalc('grades', () {
       final oldArea = base.baseArea;
+      final oldVolume = base.volume;
       final affectsSelected = settings.updateGrade(oldName, newName, density);
       if (affectsSelected) {
         base.recalculatePassive(settings.density);
-        seq.syncToBase(oldArea);
+        seq.syncToBase(oldBaseArea: oldArea, oldVolume: oldVolume);
       }
     });
   }
@@ -314,54 +320,85 @@ class ForgingProvider extends ChangeNotifier {
 
   // ==================== 序列卡片 ====================
 
-  bool sequenceStepIsSquare(int index) => seq.stepIsSquare(index);
+  /// 卡片形状。
+  StepShape sequenceStepShape(int index) =>
+      seq.stepAt(index)?.shape ?? StepShape.square;
 
-  double sequenceStepSide(int index) =>
-      seq.stepSide(index, settings.displayRounding);
+  /// 是否为可计算变形量/高径比的方坯、圆坯卡片。
+  bool sequenceStepIsSquareRound(int index) => seq.isSquareRound(index);
 
-  double sequenceStepLength(int index) =>
-      seq.stepLength(index, settings.displayRounding);
+  int sequenceStepFieldCount(int index) =>
+      seq.stepAt(index)?.fieldCount ?? 0;
 
-  double sequenceStepDeformation(int index) =>
+  /// 卡片第 [field] 个尺寸的标签（边长/直径/长/宽/高/外径/内径/…）。
+  String sequenceStepFieldLabel(int index, int field) {
+    final step = seq.stepAt(index);
+    if (step == null || field < 0 || field >= step.fieldCount) return '';
+    return step.shape.fieldLabels[field];
+  }
+
+  /// 卡片第 [field] 个尺寸的显示值（按取整规则取整）。
+  double sequenceStepFieldValue(int index, int field) =>
+      seq.stepFieldValue(index, field, settings.displayRounding);
+
+  /// 卡片第 [field] 个尺寸允许的最小输入值（环/管内径可为 0）。
+  double sequenceStepFieldMin(int index, int field) =>
+      seq.stepAt(index)?.minForField(field) ?? 0.01;
+
+  /// 该尺寸是否为主动尺寸（不随体积自动推导），用于界面标记。
+  bool sequenceStepFieldIsActive(int index, int field) =>
+      seq.stepAt(index)?.isFieldActive(field) ?? false;
+
+  /// 变形量；本卡或上一步不是方坯/圆坯时返回 null（界面显示 "-"）。
+  double? sequenceStepDeformation(int index) =>
       seq.stepDeformation(index, settings.deformationMode);
 
+  /// 镦/拔标记；无法判断时返回 "-"。
   String sequenceStepLabel(int index) => seq.stepLabel(index);
 
-  /// 该步变形后的高径比：长度 / 参考直径（方坯分母见设置）。
-  double sequenceStepAspectRatio(int index) =>
+  /// 该步变形后的高径比（仅方坯/圆坯）。
+  double? sequenceStepAspectRatio(int index) =>
       seq.stepAspectRatio(index, settings.aspectRatioMode);
+
+  /// 卡片体积（mm³）。
+  double sequenceStepVolume(int index) => seq.stepAt(index)?.volume ?? 0;
+
+  /// 卡片等效截面积（方坯/圆坯即实际截面积）。
+  double sequenceStepArea(int index) => seq.stepAt(index)?.equivalentArea ?? 0;
+
+  /// 卡片轴向长度。
+  double sequenceStepAxialLength(int index) =>
+      seq.stepAt(index)?.axialLength ?? 0;
 
   void addSequenceStep() {
     if (!base.hasBaseValues) return;
-    _mutateSeq('seq:add', () => seq.add());
+    _mutateSeq('seq:add', () {
+      seq.add();
+      return true;
+    });
   }
 
   void removeSequenceStep(int index) {
     if (index < 0 || index >= seq.count) return;
-    _mutateSeq('seq:remove', () => seq.remove(index));
+    _mutateSeq('seq:remove', () {
+      seq.remove(index);
+      return true;
+    });
   }
 
-  void setSequenceStepShape(int index, ShapeType type) {
-    if (index < 0 || index >= seq.count) return;
-    _mutateSeq('seq:$index:shape', () => seq.setShape(index, type));
+  /// 切换卡片形状（方坯/圆坯/板坯/环/台阶）。
+  bool setSequenceStepShape(int index, StepShape shape) {
+    if (index < 0 || index >= seq.count) return false;
+    return _mutateSeq('seq:$index:shape', () => seq.setShape(index, shape));
   }
 
-  void setSequenceStepSide(int index, double v) {
-    if (!base.hasBaseValues || index < 0 || index >= seq.count) return;
-    if (!v.isFinite || v <= 0) return;
-    if (SequenceController.roundValue(v, settings.displayRounding) <= 0) return;
-    _mutateSeq('seq:$index:side', () => seq.setSide(index, v, settings.displayRounding));
-  }
-
-  void setSequenceStepLength(int index, double len) {
-    if (!base.hasBaseValues || index < 0 || index >= seq.count) return;
-    if (!len.isFinite || len <= 0) return;
-    if (SequenceController.roundValue(len, settings.displayRounding) <= 0) {
-      return;
-    }
-    _mutateSeq(
-      'seq:$index:length',
-      () => seq.setLength(index, len, settings.displayRounding),
+  /// 修改卡片尺寸；尺寸组合无法满足体积守恒时返回 false 且不生效。
+  bool setSequenceStepField(int index, int field, double v) {
+    if (!base.hasBaseValues || index < 0 || index >= seq.count) return false;
+    if (!v.isFinite) return false;
+    return _mutateSeq(
+      'seq:$index:field:$field',
+      () => seq.setField(index, field, v, settings.displayRounding),
     );
   }
 
@@ -376,13 +413,15 @@ class ForgingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 仅序列卡片变更。
-  void _mutateSeq(String key, void Function() fn) {
-    _pushUndo(key);
-    fn();
+  /// 仅序列卡片变更：执行成功后才入撤销栈并落盘。
+  bool _mutateSeq(String key, bool Function() fn) {
+    final before = _capture();
+    if (!fn()) return false;
+    _pushUndo(key, before);
     storage.saveSeqSteps(seq);
     _syncCurrentScheme();
     notifyListeners();
+    return true;
   }
 
   void _persistAll() {
@@ -410,7 +449,7 @@ class ForgingProvider extends ChangeNotifier {
     length: base.length,
     shapeType: base.shapeType,
     modOrder: List.of(base.modOrder),
-    steps: [for (final s in seq.steps) (s.isSquare, s.area)],
+    steps: seq.snapshot(),
     gradeName: settings.alloyGradeName,
     density: settings.density,
   );
@@ -545,6 +584,6 @@ class _StateSnapshot {
   final double density;
   final String gradeName;
   final List<AlloyGrade> alloyGrades;
-  final List<(bool, double)> steps;
+  final List<StepSnapshot> steps;
   final String? currentSchemeName;
 }

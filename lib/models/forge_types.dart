@@ -1,7 +1,41 @@
 import 'dart:ui' show Color;
 
-/// 毛坯/卡片的截面形状。
+/// 毛坯的截面形状（顶部输入卡片只支持方坯与圆坯）。
 enum ShapeType { square, round }
+
+/// 计算卡片可选的形状：方坯、圆坯，以及"成品锻造"的板坯、环/管、台阶。
+///
+/// 前两种可在卡片间转换并计算变形量与高径比；后三种为成品形状，
+/// 不再计算变形量与高径比，只按体积守恒换算尺寸。
+enum StepShape {
+  square('方坯', ['边长', '长度']),
+  round('圆坯', ['直径', '长度']),
+  plate('板坯', ['长', '宽', '高']),
+  ring('环/管', ['外径', '内径', '高']),
+  stepped('台阶', ['直径1', '长度1', '直径2', '长度2']);
+
+  const StepShape(this.label, this.fieldLabels);
+
+  /// 形状名称（形状选择框中显示）。
+  final String label;
+
+  /// 各尺寸参数的标签，顺序即卡片上从左到右的顺序。
+  final List<String> fieldLabels;
+
+  int get fieldCount => fieldLabels.length;
+
+  /// 是否属于可计算变形量与高径比的"方坯/圆坯"。
+  bool get isSquareRound => this == StepShape.square || this == StepShape.round;
+}
+
+/// 形状选择框中的排列顺序（2 行 3 列，右下角预留空白）。
+const List<StepShape> kStepShapeOptions = [
+  StepShape.square,
+  StepShape.round,
+  StepShape.plate,
+  StepShape.ring,
+  StepShape.stepped,
+];
 
 /// 毛坯三个参数：重量 / 边长直径 / 长度。
 enum ParamType { weight, side, length }
@@ -52,23 +86,6 @@ const List<ThemeColorOption> kThemeColorOptions = [
   ThemeColorOption('紫色', Color(0xFF825A9A)),
   ThemeColorOption('蓝灰', Color(0xFF434B4F)),
 ];
-
-/// 镦拔序列中的一张计算卡片。
-class ForgingSequenceStep {
-  ForgingSequenceStep({
-    required this.isSquare,
-    required this.area,
-    required this.length,
-  }) : id = _nextId++;
-
-  static int _nextId = 0;
-
-  /// 稳定标识，用于界面删除动画的 Key。
-  final int id;
-  bool isSquare;
-  double area;
-  double length;
-}
 
 /// 钛合金牌号及密度 (g/cm³)。
 class AlloyGrade {

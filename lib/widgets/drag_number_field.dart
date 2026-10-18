@@ -23,6 +23,9 @@ class DragNumberField extends StatefulWidget {
   final ValueChanged<double> onChanged;
   final bool enabled;
   final bool enableDrag;
+
+  /// 紧凑模式：缩小内边距与字号，用于 3~4 个参数并排的成品形状卡片。
+  final bool compact;
   final String Function(double)? formatValue;
 
   const DragNumberField({
@@ -37,6 +40,7 @@ class DragNumberField extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.enableDrag = true,
+    this.compact = false,
     this.formatValue,
   });
 
@@ -118,7 +122,10 @@ class _DragNumberFieldState extends State<DragNumberField> {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: kSpace10, vertical: kSpace8),
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.compact ? 6 : kSpace10,
+              vertical: kSpace8,
+            ),
             decoration: BoxDecoration(
               color: cs.surfaceContainerHighest.withAlpha(
                 _editing ? 220 : (_armed ? 220 : 120),
@@ -152,7 +159,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: widget.compact ? 9 : 10,
                                 color: cs.onSurfaceVariant,
                               ),
                             ),
@@ -172,7 +179,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
                             readOnly: true,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: widget.compact ? 17 : 19,
                               fontWeight: FontWeight.w700,
                               color: cs.primary,
                             ),
@@ -190,7 +197,7 @@ class _DragNumberFieldState extends State<DragNumberField> {
                             display,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: widget.compact ? 17 : 19,
                               fontWeight: FontWeight.w700,
                               color: _armed ? cs.primary : cs.onSurface,
                             ),

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/forging_provider.dart';
+import '../models/sequence.dart';
 import '../theme/app_constants.dart';
 import 'drag_number_field.dart';
-import 'shape_toggle.dart';
+import 'shape_picker.dart';
 
 /// 镦拔序列计算面板：自由增删的串联计算卡片。
 class SequencePanel extends StatelessWidget {
@@ -74,7 +74,10 @@ class _BaseSummary extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: kSpace12, vertical: kSpace8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kSpace12,
+        vertical: kSpace8,
+      ),
       decoration: surfaceBoxDecoration(cs, radius: kRadius14),
       child: Row(
         children: [
@@ -106,7 +109,7 @@ class _BaseSummary extends StatelessWidget {
 
 class _StepCard extends StatelessWidget {
   final int index;
-  final ForgingSequenceStep step;
+  final SequenceStep step;
 
   const _StepCard({required this.index, required this.step});
 
@@ -114,8 +117,8 @@ class _StepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
     final cs = Theme.of(context).colorScheme;
-    final isSq = p.sequenceStepIsSquare(index);
-    final sideLabel = isSq ? '边长' : '直径';
+    final shape = p.sequenceStepShape(index);
+    final squareRound = shape.isSquareRound;
     final label = p.sequenceStepLabel(index);
     final deformation = p.sequenceStepDeformation(index);
     final aspectRatio = p.sequenceStepAspectRatio(index);
@@ -128,7 +131,10 @@ class _StepCard extends StatelessWidget {
       background: _deleteBackground(cs, Alignment.centerLeft),
       secondaryBackground: _deleteBackground(cs, Alignment.centerRight),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: kSpace10, vertical: kSpace10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSpace10,
+          vertical: kSpace10,
+        ),
         decoration: BoxDecoration(
           color: cs.surface,
           borderRadius: BorderRadius.circular(kRadius16),
@@ -146,93 +152,127 @@ class _StepCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 30,
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: label == '-' ? cs.outline : cs.onSurface,
+            // 最左侧：形状按钮（点击弹出 5 种形状选择框）
+            StepShapeButton(
+              shape: shape,
+              onSelected: (s) => p.setSequenceStepShape(index, s),
+            ),
+            const SizedBox(width: kSpace8),
+            if (squareRound) ...[
+              // 方坯/圆坯：镦/拔 + 边长(直径) + 长度 + 变形/高径比
+              SizedBox(
+                width: 26,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: label == '-' ? cs.outline : cs.onSurface,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: kSpace6),
-            ShapeToggle(
-              isSquare: isSq,
-              onToggle: () {
-                HapticFeedback.lightImpact();
-                p.setSequenceStepShape(
-                  index,
-                  isSq ? ShapeType.round : ShapeType.square,
-                );
-              },
-            ),
-            const SizedBox(width: kSpace8),
-            Expanded(
-              flex: 3,
-              child: DragNumberField(
-                label: sideLabel,
-                value: p.sequenceStepSide(index),
-                min: kMinInputValue,
-                max: kMaxInputValue,
-                unit: 'mm',
-                step: stepStep,
-                onChanged: (v) => p.setSequenceStepSide(index, v),
+              const SizedBox(width: kSpace6),
+              Expanded(child: _field(p, cs, 0, stepStep)),
+              const SizedBox(width: kSpace6),
+              Expanded(child: _field(p, cs, 1, stepStep)),
+              const SizedBox(width: kSpace6),
+              SizedBox(
+                width: 62,
+                child: _deformationInfo(cs, deformation, aspectRatio),
               ),
-            ),
-            const SizedBox(width: kSpace8),
-            Expanded(
-              flex: 3,
-              child: DragNumberField(
-                label: '长度',
-                value: step.length,
-                min: kMinInputValue,
-                max: kMaxInputValue,
-                unit: 'mm',
-                step: stepStep,
-                onChanged: (v) => p.setSequenceStepLength(index, v),
-              ),
-            ),
-            const SizedBox(width: kSpace8),
-            // 右侧两行：变形百分比 + 变形后高径比（长度/等效直径）
-            SizedBox(
-              width: 64,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: kSpace2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '高径比 ${aspectRatio.toStringAsFixed(2)}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: cs.outline,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ] else ...[
+              // 成品形状：3 或 4 个尺寸参数等宽平分
+              for (var f = 0; f < shape.fieldCount; f++) ...[
+                if (f > 0) const SizedBox(width: kSpace6),
+                Expanded(
+                  child: _field(p, cs, f, stepStep, compact: true),
+                ),
+              ],
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  /// 单个尺寸输入框（主动尺寸右上角带小圆点，与毛坯卡片一致）。
+  Widget _field(
+    ForgingProvider p,
+    ColorScheme cs,
+    int field,
+    double stepStep, {
+    bool compact = false,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        DragNumberField(
+          label: p.sequenceStepFieldLabel(index, field),
+          value: p.sequenceStepFieldValue(index, field),
+          min: p.sequenceStepFieldMin(index, field),
+          max: kMaxInputValue,
+          unit: 'mm',
+          step: stepStep,
+          compact: compact,
+          onChanged: (v) => p.setSequenceStepField(index, field, v),
+        ),
+        if (p.sequenceStepFieldIsActive(index, field))
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: cs.primary,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 变形百分比 + 变形后高径比；无法计算时显示 "-"。
+  Widget _deformationInfo(
+    ColorScheme cs,
+    double? deformation,
+    double? aspectRatio,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            deformation == null
+                ? '变形 -'
+                : '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(height: kSpace2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            aspectRatio == null
+                ? '高径比 -'
+                : '高径比 ${aspectRatio.toStringAsFixed(2)}',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: cs.outline,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -262,7 +302,9 @@ class _AddButton extends StatelessWidget {
       label: const Text('新增一步'),
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadius14),
+        ),
       ),
     );
   }

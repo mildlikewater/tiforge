@@ -1,9 +1,10 @@
+import 'base_params.dart';
 import 'forge_types.dart';
+import 'sequence.dart';
 
 /// 计算方案：毛坯参数 + 序列卡片 + 牌号/密度的整体存档。
 ///
 /// 只保存计算相关状态，不含全局设置（主题/取整/步长/单位/变形量口径）。
-/// 序列卡片与持久化格式一致，只存截面积，长度由体积推导。
 class CalculationScheme {
   CalculationScheme({
     required this.name,
@@ -24,8 +25,8 @@ class CalculationScheme {
   final ShapeType shapeType;
   final List<ParamType> modOrder;
 
-  /// 序列卡片 (是否方形, 截面积)。
-  final List<(bool, double)> steps;
+  /// 序列卡片快照（形状 + 尺寸）。
+  final List<StepSnapshot> steps;
   final String gradeName;
   final double density;
 
@@ -49,7 +50,7 @@ class CalculationScheme {
     'length': length,
     'shape': shapeType.name,
     'modOrder': [for (final t in modOrder) t.name],
-    'steps': [for (final (sq, area) in steps) [sq, area]],
+    'steps': [for (final s in steps) s.toJson()],
     'grade': gradeName,
     'density': density,
   };
@@ -62,28 +63,29 @@ class CalculationScheme {
     if (name is! String || weight is! num || side is! num || length is! num) {
       return null;
     }
-    final modOrder = _parseModOrder(json['modOrder']);
-    final steps = <(bool, double)>[];
+    final shapeType =
+        ShapeType.values.asNameMap()[json['shape']] ?? ShapeType.square;
+    final sideValue = side.toDouble();
+    final lengthValue = length.toDouble();
+    // 旧格式（[是否方形, 截面积]）需要按方案自身毛坯体积换算长度。
+    final volume =
+        BaseParams.sideToArea(sideValue, shapeType == ShapeType.square) *
+        lengthValue;
+    final steps = <StepSnapshot>[];
     final rawSteps = json['steps'];
     if (rawSteps is List) {
       for (final e in rawSteps) {
-        if (e is List &&
-            e.length == 2 &&
-            e[0] is bool &&
-            e[1] is num &&
-            (e[1] as num) > 0) {
-          steps.add((e[0] as bool, (e[1] as num).toDouble()));
-        }
+        final step = _parseStep(e, volume);
+        if (step != null) steps.add(step);
       }
     }
     return CalculationScheme(
       name: name,
       weight: weight.toDouble(),
-      sideOrDiameter: side.toDouble(),
-      length: length.toDouble(),
-      shapeType:
-          ShapeType.values.asNameMap()[json['shape']] ?? ShapeType.square,
-      modOrder: modOrder,
+      sideOrDiameter: sideValue,
+      length: lengthValue,
+      shapeType: shapeType,
+      modOrder: _parseModOrder(json['modOrder']),
       steps: steps,
       gradeName: json['grade'] is String
           ? json['grade'] as String
@@ -92,6 +94,26 @@ class CalculationScheme {
           ? (json['density'] as num).toDouble()
           : kDefaultAlloyGrades.first.density,
     );
+  }
+
+  /// 兼容旧格式：`[是否方形, 截面积]`。
+  static StepSnapshot? _parseStep(Object? raw, double volume) {
+    if (raw is Map) return StepSnapshot.fromJson(raw);
+    if (raw is List &&
+        raw.length == 2 &&
+        raw[0] is bool &&
+        raw[1] is num &&
+        (raw[1] as num) > 0) {
+      if (volume <= 0) return null;
+      final isSquare = raw[0] as bool;
+      final area = (raw[1] as num).toDouble();
+      return StepSnapshot(
+        shape: isSquare ? StepShape.square : StepShape.round,
+        values: [BaseParams.areaToSide(area, isSquare), volume / area],
+        modOrder: const [0, 1],
+      );
+    }
+    return null;
   }
 
   static List<ParamType> _parseModOrder(Object? raw) {
