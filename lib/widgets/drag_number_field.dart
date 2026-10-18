@@ -200,7 +200,9 @@ class _DragNumberFieldState extends State<DragNumberField> {
                 SizedBox(
                   width: double.infinity,
                   child: widget.bare
-                      ? _bareContent(cs, display)
+                      ? (widget.dense
+                            ? _bareRowContent(cs, display)
+                            : _bareContent(cs, display))
                       : widget.dense
                       ? Row(
                           children: [
@@ -329,6 +331,56 @@ class _DragNumberFieldState extends State<DragNumberField> {
   }
 
   // ==================== Keypad editing ====================
+
+  /// 无边框横排内容：一行“标签：数值”，用于方/圆卡片右侧的损耗。
+  Widget _bareRowContent(ColorScheme cs, String display) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            widget.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        if (_editing)
+          SizedBox(
+            width: 34,
+            height: 14,
+            child: TextField(
+              controller: _editCtrl,
+              readOnly: true,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: cs.primary,
+              ),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+              ),
+            ),
+          )
+        else
+          Text(
+            display,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: _armed ? cs.primary : cs.onSurface,
+            ),
+          ),
+      ],
+    );
+  }
 
   /// 无边框竖排内容：小标签在上、数值在下。
   Widget _bareContent(ColorScheme cs, String display) {

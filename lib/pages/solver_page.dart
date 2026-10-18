@@ -31,8 +31,11 @@ class _SolverPageState extends State<SolverPage> {
   late List<double> _values = List.of(_defaults[_shape]!);
   double _lossPercent = 0;
   bool _billetIsSquare = true;
-  bool _fixedLength = true;
-  double _fixedValue = 1000;
+
+  /// 毛坯两尺寸中哪个是用户最后编辑的（另一个由体积反推）。
+  bool _sideActive = false;
+  double _billetSide = 424;
+  double _billetLength = 1000;
 
   void _selectShape(StepShape shape) {
     if (shape == _shape) return;
@@ -57,8 +60,8 @@ class _SolverPageState extends State<SolverPage> {
       density: p.density,
       lossPercent: _lossPercent,
       billetIsSquare: _billetIsSquare,
-      fixedLength: _fixedLength,
-      fixedValue: _fixedValue,
+      fixedLength: !_sideActive,
+      fixedValue: _sideActive ? _billetSide : _billetLength,
     );
   }
 
@@ -128,33 +131,47 @@ class _SolverPageState extends State<SolverPage> {
               ),
             ),
             const SizedBox(height: kSpace8),
-            SegmentedToggle<bool>(
-              value: _fixedLength,
-              options: const [true, false],
-              labelFormatter: (v) => v ? '已知长度' : '已知边长/直径',
-              onChanged: (v) => setState(() => _fixedLength = v),
-            ),
-            const SizedBox(height: kSpace8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: 180,
-                child: DragNumberField(
-                  label: _fixedLength
-                      ? '长度'
-                      : (_billetIsSquare ? '边长' : '直径'),
-                  value: _fixedValue,
-                  min: kMinInputValue,
-                  max: kMaxInputValue,
-                  unit: 'mm',
-                  step: p.sliderStep.toDouble(),
-                  decimals: p.displayDecimals,
-                  onChanged: (v) {
-                    setState(() => _fixedValue = v);
-                    return true;
-                  },
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: DragNumberField(
+                    label: _billetIsSquare ? '边长' : '直径',
+                    value: solution?.sideOrDiameter ?? _billetSide,
+                    min: kMinInputValue,
+                    max: kMaxInputValue,
+                    unit: 'mm',
+                    step: p.sliderStep.toDouble(),
+                    decimals: p.displayDecimals,
+                    onChanged: (v) {
+                      setState(() {
+                        _sideActive = true;
+                        _billetSide = v;
+                      });
+                      return true;
+                    },
+                  ),
                 ),
-              ),
+                const SizedBox(width: kSpace8),
+                Expanded(
+                  child: DragNumberField(
+                    label: '长度',
+                    value: solution?.length ?? _billetLength,
+                    min: kMinInputValue,
+                    max: kMaxInputValue,
+                    unit: 'mm',
+                    step: p.sliderStep.toDouble(),
+                    decimals: p.displayDecimals,
+                    onChanged: (v) {
+                      setState(() {
+                        _sideActive = false;
+                        _billetLength = v;
+                      });
+                      return true;
+                    },
+                  ),
+                ),
+              ],
             ),
 
             const Divider(height: kSpace32),

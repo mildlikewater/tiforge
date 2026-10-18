@@ -1193,7 +1193,7 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    final lossField = find.widgetWithText(DragNumberField, '损耗');
+    final lossField = find.widgetWithText(DragNumberField, '损耗：');
     await tester.ensureVisible(lossField);
     await tester.pumpAndSettle();
     await tester.tap(lossField);
@@ -1309,6 +1309,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('净重 1624 kg'), findsOneWidget);
+  });
+
+  testWidgets('solver derives the other billet dimension', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    await tester.dragUntilVisible(
+      find.text('边长'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+
+    // 成品 1000×600×300（V=1.8e8）：先改边长 500 → 长度 720
+    final sideField = find.widgetWithText(DragNumberField, '边长');
+    await tester.tap(sideField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '500');
+
+    final lengthField = find.widgetWithText(DragNumberField, '长度');
+    expect(
+      find.descendant(of: lengthField, matching: find.text('720')),
+      findsOneWidget,
+    );
+
+    // 再改长度为 800 → 边长 474
+    await tester.tap(lengthField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '800');
+    expect(
+      find.descendant(of: sideField, matching: find.text('474')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('keypad decimal input keeps one decimal place', (
