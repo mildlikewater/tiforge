@@ -71,6 +71,9 @@ class _SolverPageState extends State<SolverPage> {
   Widget build(BuildContext context) {
     final p = context.watch<ForgingProvider>();
     final solution = _solve(p);
+    // 与毛坯条件的方/圆格子同宽：内容宽度减去一个格子间距后的一半。
+    final halfTileWidth =
+        (MediaQuery.sizeOf(context).width - 2 * kPagePadding - 6) / 2;
 
     return Scaffold(
       appBar: AppBar(title: const Text('反算毛坯')),
@@ -104,7 +107,7 @@ class _SolverPageState extends State<SolverPage> {
             Align(
               alignment: Alignment.centerLeft,
               child: SizedBox(
-                width: 140,
+                width: halfTileWidth,
                 child: DragNumberField(
                   label: '损耗',
                   value: _lossPercent,

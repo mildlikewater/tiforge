@@ -11,6 +11,7 @@ import 'package:tiforge/widgets/drag_number_field.dart';
 import 'package:tiforge/widgets/floating_nav_bar.dart';
 import 'package:tiforge/widgets/matrix_panel.dart';
 import 'package:tiforge/widgets/scheme_panel.dart';
+import 'package:tiforge/widgets/settings_widgets.dart';
 import 'package:tiforge/widgets/sequence_panel.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
 import 'package:tiforge/widgets/shape_picker.dart';
@@ -1365,6 +1366,35 @@ void main() {
     expect(weight.height, closeTo(side.height, 0.5));
     expect(length.height, closeTo(side.height, 0.5));
     expect(toggle.height, closeTo(side.height, 0.5));
+  });
+
+  testWidgets('solver loss tile matches billet cell width', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    await tester.dragUntilVisible(
+      find.text('工艺损耗 (%)'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+
+    final lossField = find.widgetWithText(DragNumberField, '损耗');
+    final billetCell = find
+        .descendant(
+          of: find.byType(SegmentedToggle<ShapeType>),
+          matching: find.byType(AnimatedContainer),
+        )
+        .first;
+    expect(
+      tester.getSize(lossField).width,
+      closeTo(tester.getSize(billetCell).width, .5),
+    );
   });
 
   testWidgets('keypad decimal input keeps one decimal place', (
