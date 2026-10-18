@@ -24,6 +24,7 @@ class StoredData {
     required this.themeColorName,
     required this.alloyGrades,
     required this.weightUnit,
+    required this.weightDisplayMode,
     required this.animationsEnabled,
     required this.hapticsEnabled,
     required this.seqSteps,
@@ -45,6 +46,7 @@ class StoredData {
   final String themeColorName;
   final List<AlloyGrade> alloyGrades;
   final WeightUnit weightUnit;
+  final WeightDisplayMode weightDisplayMode;
   final bool animationsEnabled;
   final bool hapticsEnabled;
 
@@ -144,6 +146,10 @@ class SettingsStorage {
       weightUnit:
           WeightUnit.values.asNameMap()[prefs.getString('weightUnit')] ??
           WeightUnit.kg,
+      weightDisplayMode:
+          WeightDisplayMode.values.asNameMap()[prefs
+              .getString('weightDisplayMode')] ??
+          WeightDisplayMode.auto,
       animationsEnabled: prefs.getBool('animationsEnabled') ?? true,
       hapticsEnabled: prefs.getBool('hapticsEnabled') ?? true,
       seqSteps: _parseSeqSteps(prefs, volume),
@@ -261,6 +267,7 @@ class SettingsStorage {
     _save('themeMode', s.themeMode.name);
     _save('themeColor', s.themeColorName);
     _save('weightUnit', s.weightUnit.name);
+    _save('weightDisplayMode', s.weightDisplayMode.name);
     _save('animationsEnabled', s.animationsEnabled);
     _save('hapticsEnabled', s.hapticsEnabled);
     _save('alloyGrades', [

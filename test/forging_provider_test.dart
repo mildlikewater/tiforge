@@ -591,6 +591,67 @@ void main() {
     });
   });
 
+  group('卡片派生信息', () {
+    ForgingProvider baseProvider() {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.addSequenceStep();
+      return p;
+    }
+
+    test('板坯：净重 + 断面', () {
+      final p = baseProvider();
+      p.setSequenceStepShape(0, StepShape.plate);
+      final stats = p.sequenceStepStats(0);
+      expect(stats.map((s) => s.label).toList(), ['净重', '断面']);
+      expect(stats[0].value, '1624 kg');
+      expect(stats[1].value, '849×424');
+    });
+
+    test('环/管：净重 + 壁厚', () {
+      final p = baseProvider();
+      p.setSequenceStepShape(0, StepShape.ring);
+      final stats = p.sequenceStepStats(0);
+      expect(stats.map((s) => s.label).toList(), ['净重', '壁厚']);
+      expect(stats[1].value, '169 mm');
+    });
+
+    test('台阶：净重 + 总长', () {
+      final p = baseProvider();
+      p.setSequenceStepShape(0, StepShape.stepped);
+      final stats = p.sequenceStepStats(0);
+      expect(stats.map((s) => s.label).toList(), ['净重', '总长']);
+      expect(stats[1].value, '1000 mm');
+    });
+
+    test('方坯/圆坯卡片没有派生信息', () {
+      final p = baseProvider();
+      expect(p.sequenceStepStats(0), isEmpty);
+      expect(p.formatDisplayWeight(1623.6), '1624 kg');
+    });
+
+    test('重量显示单位：自动 / 固定 kg / 固定 g', () {
+      final p = ForgingProvider();
+      // 自动：小于 1 kg 用 g
+      expect(p.formatDisplayWeight(0.35), '350 g');
+      expect(p.formatDisplayWeight(1623.6), '1624 kg');
+
+      p.setWeightDisplayMode(WeightDisplayMode.g);
+      expect(p.formatDisplayWeight(1623.6), '1 623 600 g');
+
+      p.setWeightDisplayMode(WeightDisplayMode.kg);
+      expect(p.formatDisplayWeight(1623.6), '1624 kg');
+    });
+
+    test('重量显示单位持久化', () async {
+      final p = ForgingProvider();
+      p.setWeightDisplayMode(WeightDisplayMode.g);
+      await p.loadSettings();
+      expect(p.weightDisplayMode, WeightDisplayMode.g);
+    });
+  });
+
   group('牌号管理', () {
     test('默认牌号列表符合要求', () {
       final p = ForgingProvider();

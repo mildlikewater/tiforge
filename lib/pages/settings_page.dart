@@ -170,6 +170,30 @@ class _SettingsPageState extends State<SettingsPage> {
 
               const Divider(height: kSpace32),
 
+              // Section: Weight Display Unit
+              _sectionHeader('重量显示单位', cs),
+              SegmentedToggle<WeightDisplayMode>(
+                value: p.weightDisplayMode,
+                options: const [
+                  WeightDisplayMode.auto,
+                  WeightDisplayMode.kg,
+                  WeightDisplayMode.g,
+                ],
+                labelFormatter: (m) => switch (m) {
+                  WeightDisplayMode.auto => '自动',
+                  WeightDisplayMode.kg => 'kg',
+                  WeightDisplayMode.g => 'g',
+                },
+                onChanged: (v) => p.setWeightDisplayMode(v),
+              ),
+              const SizedBox(height: kSpace6),
+              Text(
+                '只影响只读重量（净重、毛坯摘要）：自动时小于 1 kg 用 g；输入框单位仍由重量旁的 kg/g 胶囊切换',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+
+              const Divider(height: kSpace32),
+
               // Section: Deformation Mode
               _sectionHeader('变形量计算方式', cs),
               SegmentedToggle<DeformationMode>(

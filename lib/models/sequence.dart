@@ -390,6 +390,9 @@ final class RingStep extends SequenceStep {
   @override
   double get axialLength => height;
 
+  /// 壁厚（外径减内径的一半）。
+  double get wallThickness => (outer - inner) / 2;
+
   @override
   double fieldValue(int index) => switch (index) {
     0 => inner,
@@ -469,6 +472,9 @@ final class SteppedStep extends SequenceStep {
 
   @override
   double get axialLength => l1 + l2;
+
+  /// 台阶总长（两段长度之和）。
+  double get totalLength => l1 + l2;
 
   @override
   double fieldValue(int index) => switch (index) {

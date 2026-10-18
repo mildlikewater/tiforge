@@ -19,6 +19,9 @@ class AppSettings {
   List<AlloyGrade> alloyGrades = List.of(kDefaultAlloyGrades);
   WeightUnit weightUnit = WeightUnit.kg;
 
+  /// 只读重量（净重、摘要）的显示单位模式。
+  WeightDisplayMode weightDisplayMode = WeightDisplayMode.auto;
+
   /// 界面动画开关（纯展示设置，不进入计算方案与撤销栈）。
   bool animationsEnabled = true;
 

@@ -94,7 +94,7 @@ class _BaseSummary extends StatelessWidget {
             ),
           ),
           Text(
-            '${formatWeightText(p.displayWeightForUnit())} ${p.weightUnitLabel}',
+            p.formatDisplayWeight(p.weight),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -123,6 +123,7 @@ class _StepCard extends StatelessWidget {
     final deformation = p.sequenceStepDeformation(index);
     final aspectRatio = p.sequenceStepAspectRatio(index);
     final stepStep = p.sliderStep.toDouble();
+    final stats = p.sequenceStepStats(index);
 
     return Dismissible(
       key: ValueKey(step.id),
@@ -150,49 +151,84 @@ class _StepCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 最左侧：形状按钮（点击弹出 5 种形状选择框）
-            StepShapeButton(
-              shape: shape,
-              onSelected: (s) => p.setSequenceStepShape(index, s),
-            ),
-            const SizedBox(width: kSpace8),
-            if (squareRound) ...[
-              // 方坯/圆坯：镦/拔 + 边长(直径) + 长度 + 变形/高径比
-              SizedBox(
-                width: 26,
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: label == '-' ? cs.outline : cs.onSurface,
+            Row(
+              children: [
+                // 最左侧：形状按钮（点击弹出 5 种形状选择框）
+                StepShapeButton(
+                  shape: shape,
+                  onSelected: (s) => p.setSequenceStepShape(index, s),
+                ),
+                const SizedBox(width: kSpace8),
+                if (squareRound) ...[
+                  // 方坯/圆坯：镦/拔 + 边长(直径) + 长度 + 变形/高径比
+                  SizedBox(
+                    width: 26,
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: label == '-' ? cs.outline : cs.onSurface,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: kSpace6),
-              Expanded(child: _field(context, p, cs, 0, stepStep)),
-              const SizedBox(width: kSpace6),
-              Expanded(child: _field(context, p, cs, 1, stepStep)),
-              const SizedBox(width: kSpace6),
-              SizedBox(
-                width: 62,
-                child: _deformationInfo(cs, deformation, aspectRatio),
-              ),
-            ] else ...[
-              // 成品形状：3 或 4 个尺寸参数等宽平分
-              for (var f = 0; f < shape.fieldCount; f++) ...[
-                if (f > 0) const SizedBox(width: kSpace6),
-                Expanded(
-                  child: _field(context, p, cs, f, stepStep, compact: true),
-                ),
+                  const SizedBox(width: kSpace6),
+                  Expanded(child: _field(context, p, cs, 0, stepStep)),
+                  const SizedBox(width: kSpace6),
+                  Expanded(child: _field(context, p, cs, 1, stepStep)),
+                  const SizedBox(width: kSpace6),
+                  SizedBox(
+                    width: 62,
+                    child: _deformationInfo(cs, deformation, aspectRatio),
+                  ),
+                ] else ...[
+                  // 成品形状：3 或 4 个尺寸参数等宽平分
+                  for (var f = 0; f < shape.fieldCount; f++) ...[
+                    if (f > 0) const SizedBox(width: kSpace6),
+                    Expanded(
+                      child: _field(
+                        context,
+                        p,
+                        cs,
+                        f,
+                        stepStep,
+                        compact: true,
+                      ),
+                    ),
+                  ],
+                ],
               ],
+            ),
+            if (stats.isNotEmpty) ...[
+              const SizedBox(height: kSpace6),
+              _statsRow(cs, stats),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  /// 成品形状卡片的派生信息：净重与形状特征值。
+  Widget _statsRow(ColorScheme cs, List<StepStat> stats) {
+    return Wrap(
+      spacing: kSpace12,
+      runSpacing: 2,
+      children: [
+        for (final stat in stats)
+          Text(
+            '${stat.label} ${stat.value}',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              color: cs.outline,
+            ),
+          ),
+      ],
     );
   }
 

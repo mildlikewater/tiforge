@@ -1151,6 +1151,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('finished cards show net weight and shape stat', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'seqSteps': jsonEncode([
+        {'s': 'plate', 'v': [1000.0, 848.53, 424.26], 'o': [0, 1, 2]},
+        {'s': 'ring', 'v': [507.77, 846.28, 1000.0], 'o': [0, 1, 2]},
+        {'s': 'stepped', 'v': [677.03, 500.0, 677.03, 500.0], 'o': [0, 1, 2, 3]},
+      ]),
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('净重 1624 kg'), findsNWidgets(3));
+    expect(find.text('断面 849×424'), findsOneWidget);
+    expect(find.text('壁厚 169 mm'), findsOneWidget);
+    expect(find.text('总长 1000 mm'), findsOneWidget);
+  });
+
   testWidgets('keypad decimal input keeps one decimal place', (
     WidgetTester tester,
   ) async {

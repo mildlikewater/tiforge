@@ -143,6 +143,7 @@ class ForgingProvider extends ChangeNotifier {
   bool get isCustomGrade => settings.isCustomGrade;
   List<AlloyGrade> get alloyGrades => List.unmodifiable(settings.alloyGrades);
   WeightUnit get weightUnit => settings.weightUnit;
+  WeightDisplayMode get weightDisplayMode => settings.weightDisplayMode;
   String get weightUnitLabel => settings.weightUnitLabel;
   bool get animationsEnabled => settings.animationsEnabled;
   bool get hapticsEnabled => settings.hapticsEnabled;
@@ -189,6 +190,7 @@ class ForgingProvider extends ChangeNotifier {
       ..alloyGradeName = data.alloyGradeName
       ..density = data.density
       ..weightUnit = data.weightUnit
+      ..weightDisplayMode = data.weightDisplayMode
       ..animationsEnabled = data.animationsEnabled
       ..hapticsEnabled = data.hapticsEnabled;
 
@@ -244,6 +246,26 @@ class ForgingProvider extends ChangeNotifier {
     settings.themeColorName = name;
     storage.saveSettings(settings);
     notifyListeners();
+  }
+
+  /// 只读重量的显示单位模式（自动 / kg / g）。
+  void setWeightDisplayMode(WeightDisplayMode mode) {
+    if (settings.weightDisplayMode == mode) return;
+    settings.weightDisplayMode = mode;
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// 按显示单位模式格式化只读重量（输入单位不受影响）。
+  String formatDisplayWeight(double kg) {
+    final useGrams = switch (settings.weightDisplayMode) {
+      WeightDisplayMode.g => true,
+      WeightDisplayMode.kg => false,
+      WeightDisplayMode.auto => kg < 1,
+    };
+    return useGrams
+        ? '${formatWeightText(kg * 1000)} g'
+        : '${formatWeightText(kg)} kg';
   }
 
   void toggleWeightUnit() {
@@ -394,6 +416,36 @@ class ForgingProvider extends ChangeNotifier {
   /// 卡片轴向长度。
   double sequenceStepAxialLength(int index) =>
       seq.stepAt(index)?.axialLength ?? 0;
+
+  /// 成品形状卡片的派生信息：净重 + 该形状的特征值。
+  ///
+  /// 方坯/圆坯卡片返回空（右侧已展示变形与高径比）。
+  List<StepStat> sequenceStepStats(int index) {
+    final step = seq.stepAt(index);
+    if (step == null) return const [];
+    final precision = settings.displayPrecision;
+    final characteristic = switch (step) {
+      SquareRoundStep() => null,
+      PlateStep p => StepStat(
+        '断面',
+        '${formatDimension(p.width, precision)}×'
+            '${formatDimension(p.height, precision)}',
+      ),
+      RingStep r => StepStat(
+        '壁厚',
+        '${formatDimension(r.wallThickness, precision)} mm',
+      ),
+      SteppedStep s => StepStat(
+        '总长',
+        '${formatDimension(s.totalLength, precision)} mm',
+      ),
+    };
+    if (characteristic == null) return const [];
+    return [
+      StepStat('净重', formatDisplayWeight(step.volume * density * 1e-6)),
+      characteristic,
+    ];
+  }
 
   void addSequenceStep() {
     if (!base.hasBaseValues) return;
