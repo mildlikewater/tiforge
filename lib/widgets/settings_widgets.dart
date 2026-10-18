@@ -55,7 +55,7 @@ class SegmentedToggle<T> extends StatelessWidget {
         ),
         height: height,
         decoration: BoxDecoration(
-          color: selected ? appTint(cs.primary) : AppPalette.fill,
+          color: selected ? appTint(cs.primary) : AppPalette.surface,
           borderRadius: BorderRadius.circular(kRadiusControl),
           border: Border.all(
             color: selected ? cs.primary : AppPalette.hairline,

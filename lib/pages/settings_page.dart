@@ -39,7 +39,7 @@ class SettingsPage extends StatelessWidget {
             children: [
               // 当前只提供浅色主题，深色适配完成后再开放主题模式选择。
 
-              _group(
+              _section(
                 title: '主题色',
                 child: _ThemeColorPicker(
                   selected: p.themeColorName,
@@ -47,7 +47,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              _group(
+              _section(
                 title: '动效与反馈',
                 child: Column(
                   children: [
@@ -70,7 +70,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              _group(
+              _section(
                 title: '滑动调节步长 (mm)',
                 child: SegmentedToggle<int>(
                   value: p.sliderStep,
@@ -80,7 +80,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              _group(
+              _section(
                 title: '显示精度 / 取整 (mm)',
                 caption: '0.1 时尺寸保留 1 位小数（小键盘可输入小数点）；1/5/10 时按整数取整',
                 child: SegmentedToggle<double>(
@@ -92,7 +92,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              _group(
+              _section(
                 title: '重量显示单位',
                 caption: '只影响只读重量（净重、毛坯摘要）：自动时小于 1 kg 用 g；输入框单位仍由重量旁的 kg/g 胶囊切换',
                 child: SegmentedToggle<WeightDisplayMode>(
@@ -111,7 +111,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              _group(
+              _section(
                 title: '变形量计算方式',
                 caption: '截面变化率：镦/拔均按（原面积−新面积）/原面积；'
                     '锻造惯例：镦粗按高度压缩率、拔长按截面收缩率',
@@ -129,7 +129,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              _group(
+              _section(
                 title: '方坯高径比分母',
                 caption: '圆柱始终用直径；方坯可选等效直径（同面积圆的直径）或直接用边长',
                 child: SegmentedToggle<AspectRatioMode>(
@@ -146,30 +146,23 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
-              Container(
-                decoration: appCardDecoration(),
-                child: Column(
-                  children: [
-                    _NavRow(
-                      icon: Icons.science_outlined,
-                      title: '牌号管理',
-                      subtitle: '添加、编辑、删除牌号及密度',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const GradePage(),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    _NavRow(
-                      icon: Icons.info_outline,
-                      title: '关于 TiForge',
-                      subtitle: '钛合金锻造镦拔计算器',
-                      onTap: () => _showAbout(context),
-                    ),
-                  ],
+              const SizedBox(height: 18),
+              _NavRow(
+                icon: Icons.science_outlined,
+                title: '牌号管理',
+                subtitle: '添加、编辑、删除牌号及密度',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const GradePage()),
                 ),
               ),
+              const Divider(height: 1),
+              _NavRow(
+                icon: Icons.info_outline,
+                title: '关于 TiForge',
+                subtitle: '钛合金锻造镦拔计算器',
+                onTap: () => _showAbout(context),
+              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -177,7 +170,8 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  Widget _group({
+  /// 设置分区：标题 + 控件 + 说明，底部用一条横线分隔；内容不再包卡片。
+  Widget _section({
     required String title,
     required Widget child,
     String? caption,
@@ -185,28 +179,21 @@ class SettingsPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SizedBox(height: 18),
         _sectionHeader(title),
-        Container(
-          padding: const EdgeInsets.all(kCardPadding),
-          decoration: appCardDecoration(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              child,
-              if (caption != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  caption,
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppPalette.inkTertiary,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ],
+        child,
+        if (caption != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            caption,
+            style: AppTextStyles.caption.copyWith(
+              color: AppPalette.inkTertiary,
+              height: 1.4,
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
+        ],
+        const SizedBox(height: 14),
+        const Divider(height: 1),
       ],
     );
   }
@@ -336,7 +323,7 @@ class _NavRow extends StatelessWidget {
       child: SizedBox(
         height: 64,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kCardPadding),
+          padding: EdgeInsets.zero,
           child: Row(
             children: [
               Icon(icon, size: 20, color: AppPalette.inkSecondary),
