@@ -332,49 +332,48 @@ class _DragNumberFieldState extends State<DragNumberField> {
 
   // ==================== Keypad editing ====================
 
-  /// 无边框横排内容：一行“标签：数值”，用于方/圆卡片右侧的损耗。
+  /// 无边框横排内容：标签左对齐、数值右对齐，用于方/圆卡片右侧的损耗。
   Widget _bareRowContent(ColorScheme cs, String display) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Flexible(
-          child: Text(
-            widget.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.label.copyWith(
-              color: AppPalette.inkSecondary,
-            ),
+        Text(
+          widget.label,
+          maxLines: 1,
+          style: AppTextStyles.label.copyWith(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: AppPalette.inkSecondary,
           ),
         ),
-        const SizedBox(width: 2),
-        if (_editing)
-          SizedBox(
-            width: 34,
-            height: 14,
-            child: TextField(
-              controller: _editCtrl,
-              readOnly: true,
-              textAlign: TextAlign.left,
-              style: AppTextStyles.numeric(
-                size: 11,
-                color: cs.primary,
-              ),
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-                border: InputBorder.none,
-              ),
-            ),
-          )
-        else
-          Text(
-            display,
-            style: AppTextStyles.numeric(
-              size: 11,
-              color: _armed ? cs.primary : AppPalette.ink,
-            ),
-          ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: _editing
+              ? TextField(
+                  controller: _editCtrl,
+                  readOnly: true,
+                  textAlign: TextAlign.right,
+                  style: AppTextStyles.numeric(
+                    size: 10.5,
+                    color: cs.primary,
+                  ),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    border: InputBorder.none,
+                  ),
+                )
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    display,
+                    style: AppTextStyles.numeric(
+                      size: 10.5,
+                      color: _armed ? cs.primary : AppPalette.ink,
+                    ),
+                  ),
+                ),
+        ),
       ],
     );
   }

@@ -26,6 +26,11 @@ Finder _matrixLengthField() => find.descendant(
   matching: find.widgetWithText(DragNumberField, '长度'),
 );
 
+Finder _infoValue(String label, String value) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first,
+  matching: find.text(value),
+);
+
 Finder _cardSideField() => find.descendant(
   of: find.byType(SequencePanel),
   matching: find.widgetWithText(DragNumberField, '边长'),
@@ -121,8 +126,10 @@ void main() {
     await _addCard(tester);
 
     expect(find.text('-'), findsOneWidget);
-    expect(find.text('变形 0%'), findsOneWidget);
-    expect(find.text('高径比 1.48'), findsOneWidget); // 1000 / 等效直径 677.03
+    expect(find.text('变形量'), findsOneWidget);
+    expect(_infoValue('变形量', '0%'), findsOneWidget);
+    expect(find.text('高径比'), findsOneWidget);
+    expect(_infoValue('高径比', '1.48'), findsOneWidget); // 1000 / 等效直径 677.03
     expect(find.text('600'), findsWidgets);
     expect(find.text('1000'), findsWidgets);
     expect(find.text('点击下方加号新增一步'), findsNothing);
@@ -261,9 +268,11 @@ void main() {
     await tester.tap(find.text('方坯'));
     await tester.pumpAndSettle();
 
-    expect(find.text('变形 -'), findsOneWidget);
-    expect(find.text('高径比 1.48'), findsOneWidget);
-    expect(find.text('-'), findsOneWidget); // 镦/拔占位
+    expect(find.text('变形量'), findsOneWidget);
+    expect(_infoValue('变形量', '-'), findsOneWidget);
+    expect(find.text('高径比'), findsOneWidget);
+    expect(_infoValue('高径比', '1.48'), findsOneWidget);
+    expect(find.text('-'), findsNWidgets(2)); // 变形量占位 + 镦/拔占位
   });
 
   testWidgets('narrow screen renders stepped card without overflow', (
@@ -280,6 +289,11 @@ void main() {
       'baseWeight': 1623.6,
       'baseShape': 'square',
       'seqSteps': jsonEncode([
+        {
+          's': 'square',
+          'v': [600.0, 1000.0],
+          'o': [0, 1],
+        },
         {
           's': 'stepped',
           'v': [677.03, 500.0, 677.03, 500.0],
@@ -303,6 +317,12 @@ void main() {
     expect(find.text('直径1'), findsOneWidget);
     expect(find.text('长'), findsOneWidget);
     expect(find.text('外径'), findsOneWidget);
+
+    // 方坯卡右侧三行信息在 360 宽下完整显示、无溢出
+    expect(find.text('变形量'), findsOneWidget);
+    expect(find.text('高径比'), findsOneWidget);
+    expect(find.text('损耗量'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tapping outside the shape picker dismisses it', (
@@ -372,8 +392,8 @@ void main() {
     await _typeOnKeypad(tester, '700');
 
     expect(find.text('镦'), findsOneWidget);
-    expect(find.text('变形 36%'), findsOneWidget);
-    expect(find.text('高径比 0.93'), findsOneWidget); // 734.69 / 等效直径 789.92
+    expect(_infoValue('变形量', '36%'), findsOneWidget);
+    expect(_infoValue('高径比', '0.93'), findsOneWidget); // 734.69 / 等效直径 789.92
     expect(find.text('735'), findsOneWidget); // 长度 3.6e8/490000
   });
 
@@ -439,8 +459,8 @@ void main() {
     await _typeOnKeypad(tester, '180');
 
     // 默认：截面变化率 44%、等效直径 1.03
-    expect(find.text('变形 44%'), findsOneWidget);
-    expect(find.text('高径比 1.03'), findsOneWidget);
+    expect(_infoValue('变形量', '44%'), findsOneWidget);
+    expect(_infoValue('高径比', '1.03'), findsOneWidget);
 
     // 设置页切换为：锻造惯例 + 边长
     await tester.tap(find.text('设置'));
@@ -465,8 +485,8 @@ void main() {
     // 回到计算页：锻造惯例 30.6%→31%，边长 208.33/180→1.16
     await tester.tap(find.text('计算'));
     await tester.pumpAndSettle();
-    expect(find.text('变形 31%'), findsOneWidget);
-    expect(find.text('高径比 1.16'), findsOneWidget);
+    expect(_infoValue('变形量', '31%'), findsOneWidget);
+    expect(_infoValue('高径比', '1.16'), findsOneWidget);
   });
 
   testWidgets('scheme drawer saves, auto-updates and loads schemes', (
@@ -1188,7 +1208,7 @@ void main() {
     await tester.pumpWidget(const TiForgeApp());
     await tester.pumpAndSettle();
 
-    final lossField = find.widgetWithText(DragNumberField, '损耗：');
+    final lossField = find.widgetWithText(DragNumberField, '损耗量');
     await tester.ensureVisible(lossField);
     await tester.pumpAndSettle();
     await tester.tap(lossField);

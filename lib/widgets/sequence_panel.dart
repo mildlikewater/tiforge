@@ -268,13 +268,26 @@ class _StepCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(child: _field(context, p, cs, 1, stepStep)),
                     const SizedBox(width: 6),
+                    // 三行信息：标签左对齐、数值右对齐，统一 10.5 / w600
                     Center(
                       child: SizedBox(
-                        width: 64,
+                        width: 78,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _deformationInfo(deformation, aspectRatio),
+                            _infoRow(
+                              '变形量',
+                              deformation == null
+                                  ? '-'
+                                  : '${(deformation.abs() * 100).toStringAsFixed(0)}%',
+                            ),
+                            const SizedBox(height: 2),
+                            _infoRow(
+                              '高径比',
+                              aspectRatio == null
+                                  ? '-'
+                                  : aspectRatio.toStringAsFixed(2),
+                            ),
                             const SizedBox(height: 2),
                             _lossField(p, oneLine: true),
                           ],
@@ -320,7 +333,7 @@ class _StepCard extends StatelessWidget {
   /// 卡片右侧的损耗输入：有变形信息时一行“损耗：xx%”，单独放置时两行。
   Widget _lossField(ForgingProvider p, {bool oneLine = false}) {
     return DragNumberField(
-      label: oneLine ? '损耗：' : '损耗',
+      label: oneLine ? '损耗量' : '损耗',
       value: p.sequenceStepLossPercent(index),
       min: 0,
       max: 50,
@@ -416,36 +429,30 @@ class _StepCard extends StatelessWidget {
   }
 
   /// 变形百分比 + 变形后高径比；无法计算时显示 "-"。
-  Widget _deformationInfo(double? deformation, double? aspectRatio) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  /// 一行信息：标签左对齐、数值右对齐（标签与数值同字号、同字重）。
+  Widget _infoRow(String label, String value) {
+    return Row(
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            deformation == null
-                ? '变形 -'
-                : '变形 ${(deformation.abs() * 100).toStringAsFixed(0)}%',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.label.copyWith(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: AppPalette.inkSecondary,
-              fontFeatures: AppTextStyles.tabular,
-            ),
+        Text(
+          label,
+          maxLines: 1,
+          style: AppTextStyles.label.copyWith(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: AppPalette.inkSecondary,
           ),
         ),
-        const SizedBox(height: 1),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            aspectRatio == null
-                ? '高径比 -'
-                : '高径比 ${aspectRatio.toStringAsFixed(2)}',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.label.copyWith(
-              color: AppPalette.inkTertiary,
-              fontFeatures: AppTextStyles.tabular,
+        const SizedBox(width: 4),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              style: AppTextStyles.numeric(
+                size: 10.5,
+                color: AppPalette.ink,
+              ),
             ),
           ),
         ),
