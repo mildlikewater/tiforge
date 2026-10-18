@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'models/forging_provider.dart';
 import 'pages/calculator_page.dart';
 import 'pages/settings_page.dart';
+import 'pages/solver_page.dart';
 import 'theme/app_experience.dart';
 import 'widgets/floating_nav_bar.dart';
 import 'widgets/scheme_panel.dart';
@@ -118,12 +119,14 @@ class _AppShellState extends State<AppShell> {
                   child: FadeTransition(opacity: animation, child: child),
                 );
               },
-              child: _currentIndex == 0
-                  ? CalculatorPage(
-                      key: ValueKey(0),
-                      onOpenSchemes: _openSchemes,
-                    )
-                  : const SettingsPage(key: ValueKey(1)),
+              child: switch (_currentIndex) {
+                0 => CalculatorPage(
+                  key: const ValueKey(0),
+                  onOpenSchemes: _openSchemes,
+                ),
+                1 => const SolverPage(key: ValueKey(1)),
+                _ => const SettingsPage(key: ValueKey(2)),
+              },
             ),
             // 方案侧边栏覆盖层：遮罩 + 左侧滑入面板（覆盖整屏，含底部导航区域）
             Offstage(
@@ -180,6 +183,7 @@ class _AppShellState extends State<AppShell> {
             child: FloatingNavBar(
               items: const [
                 FloatingNavItem(icon: Icons.calculate_outlined, label: '计算'),
+                FloatingNavItem(icon: Icons.swap_horiz, label: '反算'),
                 FloatingNavItem(icon: Icons.settings_outlined, label: '设置'),
               ],
               selectedIndex: _currentIndex,

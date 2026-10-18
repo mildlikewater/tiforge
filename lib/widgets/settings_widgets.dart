@@ -74,7 +74,7 @@ class SegmentedToggle<T> extends StatelessWidget {
                               context,
                               const Duration(milliseconds: 250),
                             ),
-                            style: TextStyle(
+                            style: DefaultTextStyle.of(context).style.copyWith(
                               fontSize: selected ? 15 : 13,
                               fontWeight: selected
                                   ? FontWeight.w700

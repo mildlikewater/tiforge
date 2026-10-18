@@ -1213,6 +1213,44 @@ void main() {
     );
   });
 
+  testWidgets('solver tab reverses billet from product', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('反算毛坯'), findsOneWidget);
+
+    // 结果在列表底部，先滚动到可见
+    await tester.dragUntilVisible(
+      find.text('反算结果'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('所需毛坯重量'), findsOneWidget);
+    // 默认板坯 1000×600×300（V=1.8e8），密度 4.51 → 812 kg；方坯固定长度 1000
+    expect(find.text('812 kg'), findsOneWidget);
+    expect(find.textContaining('方坯 边长 424'), findsOneWidget);
+
+    // 回到顶部切到环/管，显示三个环参数
+    await tester.dragUntilVisible(
+      find.text('环/管'),
+      find.byType(ListView),
+      const Offset(0, 200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('环/管'));
+    await tester.pumpAndSettle();
+    expect(find.text('内径'), findsOneWidget);
+    expect(find.text('外径'), findsOneWidget);
+    expect(find.text('高'), findsOneWidget);
+  });
+
   testWidgets('keypad decimal input keeps one decimal place', (
     WidgetTester tester,
   ) async {
