@@ -6,14 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tiforge/main.dart';
+import 'package:tiforge/pages/solver_page.dart';
+import 'package:tiforge/models/billet_solver.dart';
+import 'package:tiforge/models/calculation_scheme.dart';
 import 'package:tiforge/models/forging_provider.dart';
+import 'package:tiforge/models/solver_controller.dart';
 import 'package:tiforge/widgets/drag_number_field.dart';
 import 'package:tiforge/widgets/floating_nav_bar.dart';
 import 'package:tiforge/widgets/matrix_panel.dart';
 import 'package:tiforge/widgets/scheme_panel.dart';
-import 'package:tiforge/widgets/settings_widgets.dart';
 import 'package:tiforge/widgets/sequence_panel.dart';
 import 'package:tiforge/widgets/number_keypad.dart';
+import 'package:tiforge/widgets/settings_widgets.dart';
 import 'package:tiforge/widgets/shape_picker.dart';
 
 Finder _matrixSideField() => find.descendant(
@@ -1388,7 +1392,7 @@ void main() {
     expect(toggle.height, closeTo(side.height, 0.5));
   });
 
-  testWidgets('solver loss tile matches billet cell width', (
+  testWidgets('solver loss tile is half of the content width', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -1405,18 +1409,101 @@ void main() {
     await tester.pumpAndSettle();
 
     final lossField = find.widgetWithText(DragNumberField, '损耗');
-    final billetCell = find
-        .descendant(
-          of: find.byType(SegmentedToggle<ShapeType>),
-          matching: find.byType(AnimatedContainer),
-        )
-        .first;
+    final listWidth = tester.getSize(find.byType(ListView)).width;
+    final expected = (listWidth - 2 * 16 - 6) / 2;
+    expect(tester.getSize(lossField).width, closeTo(expected, .5));
+  });
+
+  testWidgets('solver keeps inputs when switching tabs', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    final lengthField = find.widgetWithText(DragNumberField, '长');
+    await tester.ensureVisible(lengthField);
+    await tester.pumpAndSettle();
+    await tester.tap(lengthField);
+    await tester.pumpAndSettle();
+    await _typeOnKeypad(tester, '1200');
     expect(
-      tester.getSize(lossField).width,
-      closeTo(tester.getSize(billetCell).width, .5),
+      find.descendant(of: lengthField, matching: find.text('1200')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('计算'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: lengthField, matching: find.text('1200')),
+      findsOneWidget,
     );
   });
 
+  testWidgets('solver supports plate billet', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('反算'));
+    await tester.pumpAndSettle();
+
+    final plateOption = find.descendant(
+      of: find.byType(SegmentedToggle<BilletShape>),
+      matching: find.text('板坯'),
+    );
+    await tester.ensureVisible(plateOption);
+    await tester.pumpAndSettle();
+    await tester.tap(plateOption);
+    await tester.pumpAndSettle();
+
+    final controller = tester
+        .element(find.byType(SolverPage))
+        .read<SolverController>();
+    expect(controller.billetShape, BilletShape.plate);
+    expect(controller.plateDims[2], closeTo(300, 1e-6));
+
+    await tester.dragUntilVisible(
+      find.textContaining('推荐毛坯 板坯'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('推荐毛坯 板坯'), findsOneWidget);
+    expect(find.textContaining('× 高'), findsOneWidget);
+  });
+  testWidgets('header restores scheme name on cold start', (
+    WidgetTester tester,
+  ) async {
+    final scheme = CalculationScheme(
+      name: '方案 1',
+      weight: 1623.6,
+      sideOrDiameter: 600,
+      length: 1000,
+      shapeType: ShapeType.square,
+      modOrder: const [ParamType.side, ParamType.length, ParamType.weight],
+      steps: const [],
+      gradeName: 'TA1',
+      density: 4.51,
+    );
+    SharedPreferences.setMockInitialValues({
+      'baseSide': 600.0,
+      'baseLength': 1000.0,
+      'baseWeight': 1623.6,
+      'baseShape': 'square',
+      'schemes': jsonEncode([scheme.toJson()]),
+      'currentSchemeName': '方案 1',
+    });
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('方案 1'), findsOneWidget);
+    expect(find.text('未命名方案'), findsNothing);
+  });
   testWidgets('keypad decimal input keeps one decimal place', (
     WidgetTester tester,
   ) async {

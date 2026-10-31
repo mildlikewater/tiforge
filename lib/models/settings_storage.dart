@@ -29,6 +29,7 @@ class StoredData {
     required this.hapticsEnabled,
     required this.seqSteps,
     required this.schemes,
+    required this.currentSchemeName,
   });
 
   final List<ParamType>? modOrder;
@@ -55,6 +56,9 @@ class StoredData {
 
   /// 已保存的计算方案列表。
   final List<CalculationScheme> schemes;
+
+  /// 上次退出时的当前方案名（冷启动时恢复；找不到则忽略）。
+  final String? currentSchemeName;
 }
 
 /// 类型安全的持久化层：集中管理 SharedPreferences 的全部键与格式。
@@ -154,6 +158,7 @@ class SettingsStorage {
       hapticsEnabled: prefs.getBool('hapticsEnabled') ?? true,
       seqSteps: _parseSeqSteps(prefs, volume),
       schemes: _parseSchemes(prefs),
+      currentSchemeName: prefs.getString('currentSchemeName'),
     );
   }
 
@@ -284,6 +289,23 @@ class SettingsStorage {
 
   void saveSchemes(List<CalculationScheme> schemes) {
     _save('schemes', jsonEncode([for (final s in schemes) s.toJson()]));
+  }
+
+  void saveCurrentSchemeName(String? name) {
+    if (name == null) {
+      _remove('currentSchemeName');
+    } else {
+      _save('currentSchemeName', name);
+    }
+  }
+
+  Future<void> _remove(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(key);
+    } catch (_) {
+      // 忽略。
+    }
   }
 
   Future<void> _save(String key, dynamic value) async {

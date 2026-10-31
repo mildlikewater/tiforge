@@ -86,6 +86,22 @@ void main() {
     );
   });
 
+  test('板坯按固定的两格反推第三格', () {
+    final volume = 1000 * 500 * 400.0;
+    final solution = BilletSolver.solvePlate(
+      target: plate(),
+      density: 4.51,
+      lossPercent: 0,
+      dims: const [1000, 600, 0],
+      derivedIndex: 2,
+    );
+
+    expect(solution, isNotNull);
+    expect(solution!.length, closeTo(1000, 1e-9));
+    expect(solution.width, closeTo(600, 1e-9));
+    expect(solution.height, closeTo(volume / (1000 * 600), 1e-6));
+    expect(solution.weightKg, closeTo(volume * 4.51e-6, 1e-6));
+  });
   test('非法输入返回 null', () {
     expect(
       BilletSolver.solve(

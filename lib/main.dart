@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'models/forging_provider.dart';
+import 'models/solver_controller.dart';
 import 'pages/calculator_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/solver_page.dart';
@@ -19,8 +20,11 @@ class TiForgeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ForgingProvider()..loadSettings(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ForgingProvider()..loadSettings()),
+        ChangeNotifierProvider(create: (_) => SolverController()),
+      ],
       child: const _AppView(),
     );
   }

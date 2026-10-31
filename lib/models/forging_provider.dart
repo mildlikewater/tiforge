@@ -206,7 +206,12 @@ class ForgingProvider extends ChangeNotifier {
     seq.replaceAll(base.volume > 0 ? data.seqSteps : const []);
     settings.loaded = true;
     _schemes = List.of(data.schemes);
-    _currentSchemeName = null;
+    // 冷启动恢复上次的方案名；方案已被删除/改名时回退为未命名。
+    final savedName = data.currentSchemeName;
+    _currentSchemeName =
+        (savedName != null && _schemes.any((s) => s.name == savedName))
+        ? savedName
+        : null;
     _clearHistory();
     notifyListeners();
   }
@@ -559,6 +564,7 @@ class ForgingProvider extends ChangeNotifier {
 
   /// 编辑实时写回：当前方案存在时，把当前计算状态同步进方案列表并落盘。
   void _syncCurrentScheme() {
+    storage.saveCurrentSchemeName(_currentSchemeName);
     final name = _currentSchemeName;
     if (name == null) return;
     final idx = _schemes.indexWhere((s) => s.name == name);
@@ -663,6 +669,7 @@ class ForgingProvider extends ChangeNotifier {
     _schemes[idx] = _schemes[idx].renamed(trimmed);
     if (_currentSchemeName == oldName) _currentSchemeName = trimmed;
     storage.saveSchemes(_schemes);
+    storage.saveCurrentSchemeName(_currentSchemeName);
     notifyListeners();
   }
 
@@ -673,6 +680,7 @@ class ForgingProvider extends ChangeNotifier {
     _schemes.removeAt(idx);
     if (_currentSchemeName == name) _currentSchemeName = null;
     storage.saveSchemes(_schemes);
+    storage.saveCurrentSchemeName(_currentSchemeName);
     notifyListeners();
   }
 

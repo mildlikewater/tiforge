@@ -1308,7 +1308,20 @@ void main() {
       expect(p.schemes.first.name, '方案 1');
       expect(p.schemes.first.sideOrDiameter, 600);
       expect(p.schemes.first.steps.length, 1);
-      expect(p.currentSchemeName, isNull); // 重启后无当前方案
+      expect(p.currentSchemeName, '方案 1'); // 冷启动恢复当前方案名
+    });
+
+    test('当前方案名冷启动恢复，方案被删后回退未命名', () async {
+      final p = ForgingProvider();
+      p.setSideOrDiameter(600);
+      p.setLength(1000);
+      p.saveCurrentAsNewScheme();
+      await p.loadSettings();
+      expect(p.currentSchemeLabel, '方案 1');
+      p.deleteScheme('方案 1');
+      await p.loadSettings();
+      expect(p.currentSchemeName, isNull);
+      expect(p.currentSchemeLabel, '未命名方案');
     });
 
     test('成品形状方案保存/载入', () async {
