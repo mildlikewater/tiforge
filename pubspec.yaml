@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # 版本号唯一来源：Android/iOS/macOS/Windows 构建版本均由本行派生。
-version: 26.6.0+3
+version: 26.6.1+4
 
 environment:
   sdk: ^3.12.0

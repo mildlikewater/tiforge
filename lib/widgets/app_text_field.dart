@@ -9,6 +9,7 @@ class AppTextField extends StatefulWidget {
   final TextEditingController controller;
   final bool autofocus;
   final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
 
   const AppTextField({
     super.key,
@@ -16,6 +17,7 @@ class AppTextField extends StatefulWidget {
     required this.controller,
     this.autofocus = false,
     this.keyboardType,
+    this.onChanged,
   });
 
   @override
@@ -68,6 +70,7 @@ class _AppTextFieldState extends State<AppTextField> {
               focusNode: _focus,
               autofocus: widget.autofocus,
               keyboardType: widget.keyboardType,
+              onChanged: widget.onChanged,
               style: AppTextStyles.value(
                 size: 16,
                 color: AppPalette.ink,

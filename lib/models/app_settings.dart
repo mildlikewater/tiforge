@@ -6,14 +6,17 @@ import 'forge_types.dart';
 class AppSettings {
   ThemeModeSetting themeMode = ThemeModeSetting.system;
   String themeColorName = kThemeColorOptions.first.name;
+
+  /// 内置色 + 用户自定义色（可增删）。
+  List<ThemeColorOption> themeColorOptions = List.of(kThemeColorOptions);
   int sliderStep = 5;
 
   /// 显示精度 / 输入取整档位：0.1 / 1 / 5 / 10 mm。
   ///
   /// 小于 1 时按 1 位小数显示，否则整数显示。
   double displayPrecision = 1;
-  DeformationMode deformationMode = DeformationMode.areaChange;
-  AspectRatioMode aspectRatioMode = AspectRatioMode.equivalentDiameter;
+  DeformationMode deformationMode = DeformationMode.forgingConvention;
+  AspectRatioMode aspectRatioMode = AspectRatioMode.sideLength;
   double density = 4.51;
   String alloyGradeName = kDefaultAlloyGrades.first.name;
   List<AlloyGrade> alloyGrades = List.of(kDefaultAlloyGrades);
@@ -31,9 +34,9 @@ class AppSettings {
   /// 设置是否已从持久化存储加载完成。
   bool loaded = false;
 
-  ThemeColorOption get themeColorOption => kThemeColorOptions.firstWhere(
+  ThemeColorOption get themeColorOption => themeColorOptions.firstWhere(
     (o) => o.name == themeColorName,
-    orElse: () => kThemeColorOptions.first,
+    orElse: () => themeColorOptions.first,
   );
 
   bool get isCustomGrade => alloyGradeName == '自定义';

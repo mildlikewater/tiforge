@@ -133,7 +133,7 @@ void main() {
     expect(find.text('变形量'), findsOneWidget);
     expect(_infoValue('变形量', '0%'), findsOneWidget);
     expect(find.text('高径比'), findsOneWidget);
-    expect(_infoValue('高径比', '1.48'), findsOneWidget); // 1000 / 等效直径 677.03
+    expect(_infoValue('高径比', '1.67'), findsOneWidget); // 1000 / 边长 600
     expect(find.text('600'), findsWidgets);
     expect(find.text('1000'), findsWidgets);
     expect(find.text('点击下方加号新增一步'), findsNothing);
@@ -275,7 +275,7 @@ void main() {
     expect(find.text('变形量'), findsOneWidget);
     expect(_infoValue('变形量', '-'), findsOneWidget);
     expect(find.text('高径比'), findsOneWidget);
-    expect(_infoValue('高径比', '1.48'), findsOneWidget);
+    expect(_infoValue('高径比', '1.67'), findsOneWidget);
     expect(find.text('-'), findsNWidgets(2)); // 变形量占位 + 镦/拔占位
   });
 
@@ -392,12 +392,12 @@ void main() {
     await tester.tap(sideField);
     await tester.pumpAndSettle();
 
-    // 700²=490000 > 毛坯 360000 → 镦，变形量=(360000-490000)/360000≈-36%
+    // 700²=490000 > 毛坯 360000 → 镦，锻造惯例按高度压缩 (1000-734.69)/1000≈27%
     await _typeOnKeypad(tester, '700');
 
     expect(find.text('镦'), findsOneWidget);
-    expect(_infoValue('变形量', '36%'), findsOneWidget);
-    expect(_infoValue('高径比', '0.93'), findsOneWidget); // 734.69 / 等效直径 789.92
+    expect(_infoValue('变形量', '27%'), findsOneWidget);
+    expect(_infoValue('高径比', '1.05'), findsOneWidget); // 734.69 / 边长 700
     expect(find.text('735'), findsOneWidget); // 长度 3.6e8/490000
   });
 
@@ -462,35 +462,35 @@ void main() {
     await tester.pumpAndSettle();
     await _typeOnKeypad(tester, '180');
 
-    // 默认：截面变化率 44%、等效直径 1.03
-    expect(_infoValue('变形量', '44%'), findsOneWidget);
-    expect(_infoValue('高径比', '1.03'), findsOneWidget);
+    // 默认：锻造惯例 31%、边长 1.16
+    expect(_infoValue('变形量', '31%'), findsOneWidget);
+    expect(_infoValue('高径比', '1.16'), findsOneWidget);
 
-    // 设置页切换为：锻造惯例 + 边长
+    // 设置页切换为：截面变化率 + 等效直径
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     await tester.dragUntilVisible(
-      find.text('锻造惯例'),
+      find.text('截面变化率'),
       find.byType(ListView),
       const Offset(0, -150),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('锻造惯例'));
+    await tester.tap(find.text('截面变化率'));
     await tester.pumpAndSettle();
     await tester.dragUntilVisible(
-      find.text('边长'),
+      find.text('等效直径'),
       find.byType(ListView),
       const Offset(0, -150),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('边长'));
+    await tester.tap(find.text('等效直径'));
     await tester.pumpAndSettle();
 
-    // 回到计算页：锻造惯例 30.6%→31%，边长 208.33/180→1.16
+    // 回到计算页：截面变化率 44%，等效直径 208.33/203.09→1.03
     await tester.tap(find.text('计算'));
     await tester.pumpAndSettle();
-    expect(_infoValue('变形量', '31%'), findsOneWidget);
-    expect(_infoValue('高径比', '1.16'), findsOneWidget);
+    expect(_infoValue('变形量', '44%'), findsOneWidget);
+    expect(_infoValue('高径比', '1.03'), findsOneWidget);
   });
 
   testWidgets('scheme drawer saves, auto-updates and loads schemes', (
@@ -1414,6 +1414,84 @@ void main() {
     expect(tester.getSize(lossField).width, closeTo(expected, .5));
   });
 
+  testWidgets('theme color can be added and deleted', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    // 长按颜色 → 上方气泡“删除”
+    await tester.longPress(find.text('蓝色'));
+    await tester.pumpAndSettle();
+    expect(find.text('删除'), findsOneWidget);
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('蓝色'), findsNothing);
+
+    final provider = tester
+        .element(find.byType(ListView))
+        .read<ForgingProvider>();
+    expect(provider.themeColorName, '靛蓝');
+
+    // 新增自定义颜色
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), '我的蓝');
+    await tester.enterText(fields.at(1), '#123456');
+    await tester.tap(find.widgetWithText(FilledButton, '添加'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('我的蓝'), findsOneWidget);
+    expect(provider.themeColorName, '我的蓝');
+    expect(provider.themeColorOption.seed.toARGB32(), 0xFF123456);
+  });
+
+  testWidgets('settings switches vibrate only when haptics enabled', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'hapticsEnabled': true});
+    final haptics = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call);
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(const TiForgeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    // 触觉开启：切换动画开关有震动
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(haptics, isNotEmpty);
+
+    // 关闭触觉（这一下切换仍会震动）
+    await tester.tap(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    haptics.clear();
+
+    // 触觉关闭后再切动画：不再震动
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(haptics, isEmpty);
+  });
   testWidgets('solver keeps inputs when switching tabs', (
     WidgetTester tester,
   ) async {

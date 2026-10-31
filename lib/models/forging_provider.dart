@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'app_settings.dart';
 import 'base_params.dart';
 import 'calculation_scheme.dart';
@@ -145,6 +146,17 @@ class ForgingProvider extends ChangeNotifier {
   ThemeModeSetting get themeModeSetting => settings.themeMode;
   String get themeColorName => settings.themeColorName;
   ThemeColorOption get themeColorOption => settings.themeColorOption;
+  List<ThemeColorOption> get themeColorOptions =>
+      List.unmodifiable(settings.themeColorOptions);
+
+  /// 下一个可用的自定义颜色默认名（自定义1、自定义2…）。
+  String get nextThemeColorName {
+    var i = 1;
+    while (settings.themeColorOptions.any((o) => o.name == '自定义$i')) {
+      i++;
+    }
+    return '自定义$i';
+  }
   String get alloyGradeName => settings.alloyGradeName;
   bool get isCustomGrade => settings.isCustomGrade;
   List<AlloyGrade> get alloyGrades => List.unmodifiable(settings.alloyGrades);
@@ -194,6 +206,7 @@ class ForgingProvider extends ChangeNotifier {
       ..aspectRatioMode = data.aspectRatioMode
       ..themeMode = data.themeMode
       ..themeColorName = data.themeColorName
+      ..themeColorOptions = List.of(data.themeColorOptions)
       ..alloyGrades = List.of(data.alloyGrades)
       ..alloyGradeName = data.alloyGradeName
       ..density = data.density
@@ -255,10 +268,44 @@ class ForgingProvider extends ChangeNotifier {
 
   void setThemeColor(String name) {
     if (settings.themeColorName == name) return;
-    if (!kThemeColorOptions.any((o) => o.name == name)) return;
+    if (!settings.themeColorOptions.any((o) => o.name == name)) return;
     settings.themeColorName = name;
     storage.saveSettings(settings);
     notifyListeners();
+  }
+
+  /// 新增自定义主题色并立即使用；名称或颜色重复时返回 false。
+  bool addThemeColor({required String name, required Color color}) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return false;
+    final normalized = Color(0xFF000000 | (color.toARGB32() & 0xFFFFFF));
+    if (settings.themeColorOptions.any((o) => o.name == trimmed)) {
+      return false;
+    }
+    if (settings.themeColorOptions.any(
+      (o) => o.seed.toARGB32() == normalized.toARGB32(),
+    )) {
+      return false;
+    }
+    settings.themeColorOptions.add(ThemeColorOption(trimmed, normalized));
+    settings.themeColorName = trimmed;
+    storage.saveSettings(settings);
+    notifyListeners();
+    return true;
+  }
+
+  /// 删除主题色；至少保留一个，删除当前色后自动切到第一个剩余色。
+  bool removeThemeColor(String name) {
+    if (settings.themeColorOptions.length <= 1) return false;
+    final index = settings.themeColorOptions.indexWhere((o) => o.name == name);
+    if (index < 0) return false;
+    settings.themeColorOptions.removeAt(index);
+    if (settings.themeColorName == name) {
+      settings.themeColorName = settings.themeColorOptions.first.name;
+    }
+    storage.saveSettings(settings);
+    notifyListeners();
+    return true;
   }
 
   /// 只读重量的显示单位模式（自动 / kg / g）。

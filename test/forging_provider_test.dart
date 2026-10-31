@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:tiforge/models/forging_provider.dart';
 import 'package:tiforge/models/sequence.dart';
 
@@ -86,6 +87,7 @@ void main() {
 
     test('修改边长自动判断镦/拔并计算变形量', () {
       final p = ForgingProvider();
+      p.setDeformationMode(DeformationMode.areaChange);
       p.setSideOrDiameter(600);
       p.setLength(1000);
       p.addSequenceStep();
@@ -500,6 +502,7 @@ void main() {
 
     test('恢复连续方/圆后变形量重新可算', () {
       final p = ForgingProvider();
+      p.setDeformationMode(DeformationMode.areaChange);
       p.setSideOrDiameter(600);
       p.setLength(1000);
       p.addSequenceStep(); // 卡0 方坯
@@ -833,6 +836,65 @@ void main() {
       expect(p.themeColorName, '蓝色');
     });
 
+    test('自定义主题色可添加、删除并持久化', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = ForgingProvider();
+      expect(p.themeColorOptions.length, kThemeColorOptions.length);
+      expect(p.nextThemeColorName, '自定义1');
+
+      expect(
+        p.addThemeColor(name: '我的蓝', color: const Color(0xFF123456)),
+        isTrue,
+      );
+      expect(p.themeColorName, '我的蓝');
+      expect(p.themeColorOptions.last.name, '我的蓝');
+      expect(p.themeColorOption.seed.toARGB32(), 0xFF123456);
+
+      // 重名 / 重色被拒绝
+      expect(
+        p.addThemeColor(name: '我的蓝', color: const Color(0xFF00FF00)),
+        isFalse,
+      );
+      expect(
+        p.addThemeColor(name: '另一个', color: const Color(0xFF123456)),
+        isFalse,
+      );
+
+      await p.loadSettings();
+      expect(p.themeColorName, '我的蓝');
+      expect(p.themeColorOptions.length, kThemeColorOptions.length + 1);
+      expect(p.themeColorOptions.last.seed.toARGB32(), 0xFF123456);
+
+      // 删除当前色 → 回退到第一个剩余色
+      expect(p.removeThemeColor('我的蓝'), isTrue);
+      expect(p.themeColorName, kThemeColorOptions.first.name);
+      expect(p.themeColorOptions.length, kThemeColorOptions.length);
+    });
+
+    test('至少保留一个主题色', () {
+      final p = ForgingProvider();
+      while (p.themeColorOptions.length > 1) {
+        p.removeThemeColor(p.themeColorOptions.last.name);
+      }
+      expect(p.themeColorOptions.length, 1);
+      expect(p.removeThemeColor(p.themeColorOptions.first.name), isFalse);
+      expect(p.themeColorOptions.length, 1);
+    });
+
+    test('自定义主题色按名称随设置恢复', () async {
+      SharedPreferences.setMockInitialValues({
+        'themeColorOptions': jsonEncode([
+          for (final o in kThemeColorOptions) o.toJson(),
+          const ThemeColorOption('我的蓝', Color(0xFF123456)).toJson(),
+        ]),
+        'themeColor': '我的蓝',
+      });
+      final p = ForgingProvider();
+      await p.loadSettings();
+
+      expect(p.themeColorName, '我的蓝');
+      expect(p.themeColorOption.seed.toARGB32(), 0xFF123456);
+    });
     test('切换主题模式与主题色', () {
       final p = ForgingProvider();
       p.setThemeModeSetting(ThemeModeSetting.dark);
@@ -1002,6 +1064,14 @@ void main() {
     });
   });
 
+  group('默认设置', () {
+    test('新安装默认：锻造惯例 + 边长', () {
+      final p = ForgingProvider();
+      expect(p.deformationMode, DeformationMode.forgingConvention);
+      expect(p.aspectRatioMode, AspectRatioMode.sideLength);
+    });
+  });
+
   group('高径比', () {
     test('圆柱高径比 = 长度/直径', () {
       final p = ForgingProvider();
@@ -1014,6 +1084,7 @@ void main() {
 
     test('方坯高径比 = 长度/等效直径（同面积圆的直径）', () {
       final p = ForgingProvider();
+      p.setAspectRatioMode(AspectRatioMode.equivalentDiameter);
       p.setSideOrDiameter(600);
       p.setLength(1000);
       p.addSequenceStep();
@@ -1122,8 +1193,9 @@ void main() {
   });
 
   group('变形量计算方式设置', () {
-    test('默认截面变化率：镦粗显示面积变化率 44%', () {
+    test('截面变化率：镦粗显示面积变化率 44%', () {
       final p = ForgingProvider();
+      p.setDeformationMode(DeformationMode.areaChange);
       p.setSideOrDiameter(150);
       p.setLength(300);
       p.addSequenceStep();
@@ -1169,8 +1241,9 @@ void main() {
   });
 
   group('高径比分母设置', () {
-    test('默认等效直径', () {
+    test('等效直径作为分母', () {
       final p = ForgingProvider();
+      p.setAspectRatioMode(AspectRatioMode.equivalentDiameter);
       p.setSideOrDiameter(150);
       p.setLength(300);
       p.addSequenceStep();

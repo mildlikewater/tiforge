@@ -22,6 +22,7 @@ class StoredData {
     required this.alloyGradeName,
     required this.themeMode,
     required this.themeColorName,
+    required this.themeColorOptions,
     required this.alloyGrades,
     required this.weightUnit,
     required this.weightDisplayMode,
@@ -45,6 +46,7 @@ class StoredData {
   final String alloyGradeName;
   final ThemeModeSetting themeMode;
   final String themeColorName;
+  final List<ThemeColorOption> themeColorOptions;
   final List<AlloyGrade> alloyGrades;
   final WeightUnit weightUnit;
   final WeightDisplayMode weightDisplayMode;
@@ -124,6 +126,8 @@ class SettingsStorage {
         BaseParams.sideToArea(sideOrDiameter, shapeType == ShapeType.square) *
         length;
 
+    final themeColorOptions = _parseThemeColors(prefs);
+
     return StoredData(
       modOrder: modOrder,
       weight: weight,
@@ -135,17 +139,21 @@ class SettingsStorage {
       deformationMode:
           DeformationMode.values.asNameMap()[
               prefs.getString('deformationMode')] ??
-          DeformationMode.areaChange,
+          DeformationMode.forgingConvention,
       aspectRatioMode:
           AspectRatioMode.values.asNameMap()[
               prefs.getString('aspectRatioMode')] ??
-          AspectRatioMode.equivalentDiameter,
+          AspectRatioMode.sideLength,
       density: density,
       alloyGradeName: alloyGradeName,
       themeMode:
           ThemeModeSetting.values.asNameMap()[prefs.getString('themeMode')] ??
           ThemeModeSetting.system,
-      themeColorName: _resolveThemeColor(prefs.getString('themeColor')),
+      themeColorName: _resolveThemeColor(
+        prefs.getString('themeColor'),
+        themeColorOptions,
+      ),
+      themeColorOptions: themeColorOptions,
       alloyGrades: alloyGrades,
       weightUnit:
           WeightUnit.values.asNameMap()[prefs.getString('weightUnit')] ??
@@ -178,11 +186,35 @@ class SettingsStorage {
     return 1;
   }
 
-  static String _resolveThemeColor(String? saved) {
-    if (saved != null && kThemeColorOptions.any((o) => o.name == saved)) {
+  static String _resolveThemeColor(
+    String? saved,
+    List<ThemeColorOption> options,
+  ) {
+    if (saved != null && options.any((o) => o.name == saved)) {
       return saved;
     }
-    return kThemeColorOptions.first.name;
+    return options.first.name;
+  }
+
+  /// 读取主题色列表；旧版本没有该键时回退到内置 8 色。
+  static List<ThemeColorOption> _parseThemeColors(SharedPreferences prefs) {
+    final raw = prefs.getString('themeColorOptions');
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          final list = <ThemeColorOption>[];
+          for (final e in decoded) {
+            final option = ThemeColorOption.fromJson(e);
+            if (option != null) list.add(option);
+          }
+          if (list.isNotEmpty) return list;
+        }
+      } catch (_) {
+        // 数据损坏时回退内置色。
+      }
+    }
+    return List.of(kThemeColorOptions);
   }
 
   static List<StepSnapshot> _parseSeqSteps(
@@ -271,6 +303,10 @@ class SettingsStorage {
     _save('alloyGrade', s.alloyGradeName);
     _save('themeMode', s.themeMode.name);
     _save('themeColor', s.themeColorName);
+    _save(
+      'themeColorOptions',
+      jsonEncode([for (final o in s.themeColorOptions) o.toJson()]),
+    );
     _save('weightUnit', s.weightUnit.name);
     _save('weightDisplayMode', s.weightDisplayMode.name);
     _save('animationsEnabled', s.animationsEnabled);

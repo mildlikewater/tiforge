@@ -92,6 +92,25 @@ class ThemeColorOption {
 
   final String name;
   final Color seed;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'argb': seed.toARGB32(),
+  };
+
+  /// 解析持久化的颜色；非法项返回 null。
+  static ThemeColorOption? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final name = raw['name'];
+    final argb = raw['argb'];
+    if (name is! String || name.trim().isEmpty || argb is! int) {
+      return null;
+    }
+    return ThemeColorOption(
+      name.trim(),
+      Color(0xFF000000 | (argb & 0xFFFFFF)),
+    );
+  }
 }
 
 /// 可选主题色（当前版本只提供浅色，色种保留给后续深色适配）。

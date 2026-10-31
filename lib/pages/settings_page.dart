@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +8,7 @@ import '../models/forging_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_experience.dart';
 import '../theme/design_tokens.dart';
+import '../widgets/app_text_field.dart';
 import '../widgets/settings_widgets.dart';
 import 'grade_page.dart';
 
@@ -42,8 +45,11 @@ class SettingsPage extends StatelessWidget {
               _section(
                 title: '主题色',
                 child: _ThemeColorPicker(
+                  options: p.themeColorOptions,
                   selected: p.themeColorName,
                   onChanged: (name) => p.setThemeColor(name),
+                  onAdd: () => _showAddThemeColor(context, p),
+                  onDelete: (o) => p.removeThemeColor(o.name),
                 ),
               ),
 
@@ -56,7 +62,10 @@ class SettingsPage extends StatelessWidget {
                       title: '界面动画',
                       subtitle: '关闭后页面切换、面板与选择动画立即完成',
                       value: p.animationsEnabled,
-                      onChanged: (v) => p.setAnimationsEnabled(v),
+                      onChanged: (v) {
+                        AppExperience.of(context).light();
+                        p.setAnimationsEnabled(v);
+                      },
                     ),
                     const Divider(height: 1),
                     _SwitchRow(
@@ -64,7 +73,10 @@ class SettingsPage extends StatelessWidget {
                       title: '触觉反馈',
                       subtitle: '按键、切换与拖动时的震动',
                       value: p.hapticsEnabled,
-                      onChanged: (v) => p.setHapticsEnabled(v),
+                      onChanged: (v) {
+                        AppExperience.of(context).light();
+                        p.setHapticsEnabled(v);
+                      },
                     ),
                   ],
                 ),
@@ -250,6 +262,21 @@ class SettingsPage extends StatelessWidget {
       ],
     );
   }
+
+  Future<void> _showAddThemeColor(
+    BuildContext context,
+    ForgingProvider p,
+  ) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: AppPalette.ink.withValues(alpha: .28),
+      builder: (_) => _AddThemeColorDialog(
+        initialName: p.nextThemeColorName,
+        onSubmit: (name, color) =>
+            p.addThemeColor(name: name, color: color),
+      ),
+    );
+  }
 }
 
 class _SwitchRow extends StatelessWidget {
@@ -358,65 +385,398 @@ class _NavRow extends StatelessWidget {
 }
 
 class _ThemeColorPicker extends StatelessWidget {
+  final List<ThemeColorOption> options;
   final String selected;
   final ValueChanged<String> onChanged;
+  final VoidCallback onAdd;
+  final ValueChanged<ThemeColorOption> onDelete;
 
-  const _ThemeColorPicker({required this.selected, required this.onChanged});
+  const _ThemeColorPicker({
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    required this.onAdd,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
     return Wrap(
       spacing: 14,
       runSpacing: 14,
       children: [
-        for (final o in kThemeColorOptions)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              AppExperience.of(context).light();
-              onChanged(o.name);
-            },
+        for (final option in options) _swatch(context, option),
+        _addTile(context),
+      ],
+    );
+  }
+
+  Widget _swatch(BuildContext context, ThemeColorOption option) {
+    final cs = Theme.of(context).colorScheme;
+    final isSelected = option.name == selected;
+
+    return Builder(
+      builder: (swatchContext) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          AppExperience.of(swatchContext).light();
+          onChanged(option.name);
+        },
+        onLongPress: options.length > 1
+            ? () => _showDeleteBubble(swatchContext, option)
+            : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: option.seed,
+                shape: BoxShape.circle,
+                border: isSelected
+                    ? Border.all(color: cs.primary, width: 2)
+                    : Border.all(color: AppPalette.hairlineStrong),
+              ),
+              child: isSelected
+                  ? Icon(
+                      Icons.check,
+                      size: 18,
+                      color: option.seed.computeLuminance() > .55
+                          ? AppPalette.ink
+                          : Colors.white,
+                    )
+                  : null,
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: 52,
+              child: Text(
+                option.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.label.copyWith(
+                  fontWeight: isSelected
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                  color: isSelected
+                      ? cs.primary
+                      : AppPalette.inkSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _addTile(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onAdd,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppPalette.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppPalette.hairlineStrong),
+            ),
+            child: const Icon(
+              Icons.add,
+              size: 18,
+              color: AppPalette.inkSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: 52,
+            child: Text(
+              '添加',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.label.copyWith(
+                color: AppPalette.inkSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 长按颜色：在上方弹出只含“删除”的小气泡。
+  void _showDeleteBubble(
+    BuildContext swatchContext,
+    ThemeColorOption option,
+  ) {
+    final box = swatchContext.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final overlay = Overlay.of(swatchContext);
+    final topLeft = box.localToGlobal(Offset.zero);
+    final size = box.size;
+    final screen = MediaQuery.sizeOf(swatchContext);
+    final baseStyle = DefaultTextStyle.of(swatchContext).style;
+    const bubbleWidth = 64.0;
+    final left = (topLeft.dx + size.width / 2 - bubbleWidth / 2).clamp(
+      8.0,
+      screen.width - bubbleWidth - 8.0,
+    );
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (ctx) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => entry.remove(),
+            ),
+          ),
+          Positioned(
+            left: left,
+            top: topLeft.dy - 42,
+            width: bubbleWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: o.seed,
-                    shape: BoxShape.circle,
-                    border: selected == o.name
-                        ? Border.all(color: cs.primary, width: 2)
-                        : Border.all(color: AppPalette.hairlineStrong),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    entry.remove();
+                    onDelete(option);
+                  },
+                  child: Container(
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppPalette.ink,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '删除',
+                      style: baseStyle.copyWith(
+                        fontSize: 12,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                  child: selected == o.name
-                      ? Icon(
-                          Icons.check,
-                          size: 18,
-                          color: o.seed.computeLuminance() > .55
-                              ? AppPalette.ink
-                              : Colors.white,
-                        )
-                      : null,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  o.name,
-                  style: AppTextStyles.label.copyWith(
-                    fontWeight: selected == o.name
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: selected == o.name
-                        ? cs.primary
-                        : AppPalette.inkSecondary,
+                Transform.rotate(
+                  angle: math.pi / 4,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    color: AppPalette.ink,
                   ),
                 ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+    overlay.insert(entry);
+  }
+}
+
+/// 添加主题色：名称 + 调色板 + 十六进制输入。
+class _AddThemeColorDialog extends StatefulWidget {
+  final String initialName;
+  final bool Function(String name, Color color) onSubmit;
+
+  const _AddThemeColorDialog({
+    required this.initialName,
+    required this.onSubmit,
+  });
+
+  @override
+  State<_AddThemeColorDialog> createState() => _AddThemeColorDialogState();
+}
+
+class _AddThemeColorDialogState extends State<_AddThemeColorDialog> {
+  static const List<Color> _palette = [
+    Color(0xFF2F6E91),
+    Color(0xFF3E8DBE),
+    Color(0xFF4A9FD4),
+    Color(0xFF26736D),
+    Color(0xFF3B7A4A),
+    Color(0xFF7A8B3B),
+    Color(0xFFC4703F),
+    Color(0xFFB54545),
+    Color(0xFFC2617A),
+    Color(0xFF6C4F8C),
+    Color(0xFF42528C),
+    Color(0xFF4A5B66),
+  ];
+
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _hexCtrl;
+  Color _color = const Color(0xFF3E8DBE);
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.initialName);
+    _hexCtrl = TextEditingController(text: _hexOf(_color));
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _hexCtrl.dispose();
+    super.dispose();
+  }
+
+  static String _hexOf(Color color) {
+    final value = color.toARGB32() & 0xFFFFFF;
+    return '#${value.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
+
+  static Color? _parseHex(String raw) {
+    var text = raw.trim();
+    if (text.startsWith('#')) text = text.substring(1);
+    if (text.length != 6) return null;
+    final value = int.tryParse(text, radix: 16);
+    if (value == null) return null;
+    return Color(0xFF000000 | value);
+  }
+
+  void _selectColor(Color color) {
+    setState(() {
+      _color = color;
+      _hexCtrl.text = _hexOf(color);
+      _error = null;
+    });
+  }
+
+  void _submit() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = '请输入颜色名称');
+      return;
+    }
+    final color = _parseHex(_hexCtrl.text);
+    if (color == null) {
+      setState(() => _error = '请输入 6 位十六进制颜色，如 #1A68B2');
+      return;
+    }
+    if (!widget.onSubmit(name, color)) {
+      setState(() => _error = '名称或颜色已存在');
+      return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return AlertDialog(
+      title: const Text('添加主题色'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: _color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppPalette.hairlineStrong),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  _hexOf(_color),
+                  style: AppTextStyles.numeric(size: 13),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final color in _palette) _paletteDot(cs, color),
+              ],
+            ),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: '名称',
+              controller: _nameCtrl,
+            ),
+            const SizedBox(height: 10),
+            AppTextField(
+              label: '十六进制 (#RRGGBB)',
+              controller: _hexCtrl,
+              onChanged: (value) {
+                final parsed = _parseHex(value);
+                if (parsed != null) {
+                  setState(() {
+                    _color = parsed;
+                    _error = null;
+                  });
+                }
+              },
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: AppTextStyles.caption.copyWith(color: cs.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('添加'),
+        ),
       ],
+    );
+  }
+
+  Widget _paletteDot(ColorScheme cs, Color color) {
+    final selected = (color.toARGB32() & 0xFFFFFF) ==
+        (_color.toARGB32() & 0xFFFFFF);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _selectColor(color),
+      child: Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: selected
+              ? Border.all(color: cs.primary, width: 2)
+              : Border.all(color: AppPalette.hairlineStrong),
+        ),
+        child: selected
+            ? Icon(
+                Icons.check,
+                size: 14,
+                color: color.computeLuminance() > .55
+                    ? AppPalette.ink
+                    : Colors.white,
+              )
+            : null,
+      ),
     );
   }
 }
