@@ -1,1 +1,31 @@
 * text=auto
+
+# Flutter 平台自动生成的原生代码和构建脚本
+# 将其标记为 linguist-detectable=false，告诉 GitHub 统计时忽略这些文件
+
+# 通用编译产物
+*.h linguist-detectable=false
+*.cc linguist-detectable=false
+*.cpp linguist-detectable=false
+*.c linguist-detectable=false
+*.cmake linguist-detectable=false
+CMakeLists.txt linguist-detectable=false
+
+# Android
+*.gradle linguist-detectable=false
+*.kt linguist-detectable=false
+*.java linguist-detectable=false
+*.properties linguist-detectable=false
+
+# iOS / macOS
+*.swift linguist-detectable=false
+*.plist linguist-detectable=false
+*.xib linguist-detectable=false
+*.storyboard linguist-detectable=false
+
+# Windows / Linux
+*.manifest linguist-detectable=false
+
+# Web
+*.html linguist-detectable=false
+*.js linguist-detectable=false
